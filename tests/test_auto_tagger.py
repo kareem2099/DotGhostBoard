@@ -5,7 +5,11 @@ Unit tests for core/security/auto_tagger.py (v2.1.0 Leviathan).
 """
 
 from unittest.mock import patch
-from core.security.auto_tagger import detect_tags, apply_auto_tags, _entropy_bits
+from core.security.auto_tagger import (
+    detect_tags,
+    apply_auto_tags,
+    _entropy_bits,
+)
 
 
 def test_detect_tags_empty_or_invalid():
@@ -16,7 +20,9 @@ def test_detect_tags_empty_or_invalid():
 
 
 def test_detect_tags_url():
-    tags = detect_tags("Check out https://github.com/kareem2099/DotGhostBoard for updates!")
+    tags = detect_tags(
+        "Check out https://github.com/kareem2099/DotGhostBoard for updates!"
+    )
     assert "#link" in tags
 
     tags_ftp = detect_tags("ftp://mirror.dotsuite.org/repo")
@@ -24,7 +30,9 @@ def test_detect_tags_url():
 
 
 def test_detect_tags_email():
-    tags = detect_tags("Send an email to contact@dotsuite.org or developer@kali.org")
+    tags = detect_tags(
+        "Send an email to contact@dotsuite.org or developer@kali.org"
+    )
     assert "#email" in tags
 
 
@@ -32,7 +40,9 @@ def test_detect_tags_ip_addresses():
     tags_v4 = detect_tags("Server running at 192.168.1.100 port 8080")
     assert "#ip" in tags_v4
 
-    tags_v6 = detect_tags("Target host: 2001:0db8:85a3:0000:0000:8a2e:0370:7334")
+    tags_v6 = detect_tags(
+        "Target host: 2001:0db8:85a3:0000:0000:8a2e:0370:7334"
+    )
     assert "#ip" in tags_v6
 
 
@@ -61,7 +71,9 @@ def test_detect_tags_secrets():
 
 
 def test_detect_tags_json():
-    valid_json = '{"name": "DotGhostBoard", "version": "2.1.0", "active": true}'
+    valid_json = (
+        '{"name": "DotGhostBoard", "version": "2.1.0", "active": true}'
+    )
     tags = detect_tags(valid_json)
     assert "#json" in tags
 
@@ -88,14 +100,23 @@ def test_entropy_bits():
 
 
 def test_apply_auto_tags_storage_integration():
-    with patch("core.storage.get_tags") as mock_get, patch("core.storage.add_tag") as mock_add:
+    with (
+        patch("core.storage.get_tags") as mock_get,
+        patch("core.storage.add_tag") as mock_add,
+    ):
         mock_get.return_value = ["#manual"]
 
-        added = apply_auto_tags(42, "https://github.com/kareem2099/DotGhostBoard")
+        added = apply_auto_tags(
+            42, "https://github.com/kareem2099/DotGhostBoard"
+        )
         assert "#link" in added
-        assert any(call.args == (42, "#link") for call in mock_add.call_args_list)
+        assert any(
+            call.args == (42, "#link") for call in mock_add.call_args_list
+        )
 
         # If tag already exists, do not duplicate
         mock_get.return_value = ["#link", "#secret", "#path"]
-        added_again = apply_auto_tags(42, "https://github.com/kareem2099/DotGhostBoard")
+        added_again = apply_auto_tags(
+            42, "https://github.com/kareem2099/DotGhostBoard"
+        )
         assert added_again == []

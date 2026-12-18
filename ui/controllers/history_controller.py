@@ -8,6 +8,7 @@ search & collection filters, pagination, and card actions.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Optional
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
@@ -35,17 +36,20 @@ class HistoryController(QObject):
     Behavioral controller managing clipboard history rendering,
     infinite scroll pagination, and card interactions.
     """
-    secret_copy_requested = pyqtSignal(int, dict)   # item_id, item_data
-    encrypt_requested = pyqtSignal(int)             # item_id
-    decrypt_requested = pyqtSignal(int)             # item_id
-    reveal_requested = pyqtSignal(int)              # item_id
-    send_to_vault_requested = pyqtSignal(int)       # item_id
-    item_copied_ready = pyqtSignal(int, dict)       # item_id, item_data (for clipboard paste)
-    pin_suggested = pyqtSignal(int, str)            # item_id, preview_text
+
+    secret_copy_requested = pyqtSignal(int, dict)  # item_id, item_data
+    encrypt_requested = pyqtSignal(int)  # item_id
+    decrypt_requested = pyqtSignal(int)  # item_id
+    reveal_requested = pyqtSignal(int)  # item_id
+    send_to_vault_requested = pyqtSignal(int)  # item_id
+    # item_id, item_data (for clipboard paste)
+    item_copied_ready = pyqtSignal(int, dict)
+    pin_suggested = pyqtSignal(int, str)  # item_id, preview_text
     stats_updated = pyqtSignal(dict)
     status_message = pyqtSignal(str)
-    selection_changed = pyqtSignal(int)             # count of selected items
-    item_activated = pyqtSignal(int)                # item_id (emitted on Enter selection or double-click)
+    selection_changed = pyqtSignal(int)  # count of selected items
+    # item_id (emitted on Enter selection or double-click)
+    item_activated = pyqtSignal(int)
 
     def __init__(
         self,
@@ -71,6 +75,7 @@ class HistoryController(QObject):
         # Active filters
         self._active_collection_id: Optional[int] = None
         self._active_tag_filter: Optional[str] = None
+        self._search_tag_filter: Optional[str] = None
         self._active_search_query: str = ""
 
         # Selection state
@@ -97,14 +102,18 @@ class HistoryController(QObject):
             self._search_box.textChanged.connect(self.on_search_text_changed)
             self._search_box.returnPressed.connect(self._on_search_box_return)
         if self._scroll_area:
-            self._scroll_area.verticalScrollBar().valueChanged.connect(self._on_scroll)
+            self._scroll_area.verticalScrollBar().valueChanged.connect(
+                self._on_scroll
+            )
 
     def _on_search_box_return(self) -> None:
         """Handle Return/Enter when user is typing in the search box."""
         cards = self._visible_cards()
         if not cards:
             return
-        target_idx = self._focused_idx if (0 <= self._focused_idx < len(cards)) else 0
+        target_idx = (
+            self._focused_idx if (0 <= self._focused_idx < len(cards)) else 0
+        )
         card = cards[target_idx]
         self.set_card_focus(cards, target_idx)
         self.on_copy(card.item_id)
@@ -136,8 +145,12 @@ class HistoryController(QObject):
             items = self._service.get_items(
                 limit=batch_size,
                 offset=self._offset,
-                query=self._active_search_query if self._active_search_query else None,
-                tag=self._active_tag_filter,
+                query=(
+                    self._active_search_query
+                    if self._active_search_query
+                    else None
+                ),
+                tag=self._search_tag_filter or self._active_tag_filter,
                 collection_id=self._active_collection_id,
             )
             if not items:
@@ -172,35 +185,115 @@ class HistoryController(QObject):
             lambda pos, c=card: self._on_card_context_menu(pos, c)
         )
 
+    @staticmethod
+    def _card_meta(item: dict) -> dict:
+        """Keep only lightweight ordering metadata on the card widget."""
+        return {
+            "updated_at": item.get("updated_at"),
+            "sort_order": item.get("sort_order") or 0,
+        }
+
     def add_card(self, item: dict, at_top: bool = True):
         item_id = item["id"]
+        if not self._service.matches_filters(
+            item,
+            query=self._active_search_query,
+            tag=self._search_tag_filter or self._active_tag_filter,
+            collection_id=self._active_collection_id,
+        ):
+            self.remove_card(item_id)
+            return
+        focused = self._focused_item_id()
         if item_id in self._cards:
             if at_top:
                 card = self._cards[item_id]
-                self._cards_layout.removeWidget(card)
-                self._cards_layout.insertWidget(0, card)
+                card._history_item = self._card_meta(item)
+                self._sort_cards(focused)
             return
 
         card = ItemCard(item)
         self._connect_card_signals(card)
 
         self._cards[item_id] = card
+        card._history_item = self._card_meta(item)
+        if not self._loading:
+            self._offset += 1
         if at_top:
             self._cards_layout.insertWidget(0, card)
         else:
-            last_item = self._cards_layout.itemAt(self._cards_layout.count() - 1) if self._cards_layout.count() > 0 else None
+            last_item = (
+                self._cards_layout.itemAt(self._cards_layout.count() - 1)
+                if self._cards_layout.count() > 0
+                else None
+            )
             if last_item and last_item.widget() is None:
-                self._cards_layout.insertWidget(self._cards_layout.count() - 1, card)
+                self._cards_layout.insertWidget(
+                    self._cards_layout.count() - 1, card
+                )
             else:
                 self._cards_layout.addWidget(card)
         card.show()
+        if at_top:
+            self._sort_cards(focused)
+
+    def _focused_item_id(self):
+        cards = self._visible_cards()
+        return (
+            cards[self._focused_idx].item_id
+            if 0 <= self._focused_idx < len(cards)
+            else None
+        )
+
+    def _sort_cards(self, focused=None):
+        current = self._visible_cards()
+        desired = sorted(
+            current,
+            key=lambda c: (
+                c._history_item.get("updated_at") or c._created_at_iso,
+                c.item_id,
+            ),
+            reverse=True,
+        )
+        desired.sort(
+            key=lambda c: (
+                not c.is_pinned,
+                c._history_item.get("sort_order") or 0,
+            )
+        )
+        if desired != current:
+            parent = self._cards_layout.parentWidget()
+            if parent is not None:
+                parent.setUpdatesEnabled(False)
+            try:
+                for index, card in enumerate(desired):
+                    if self._cards_layout.indexOf(card) != index:
+                        self._cards_layout.removeWidget(card)
+                        self._cards_layout.insertWidget(index, card)
+            finally:
+                if parent is not None:
+                    parent.setUpdatesEnabled(True)
+        self._focused_idx = next(
+            (i for i, card in enumerate(desired) if card.item_id == focused),
+            -1,
+        )
 
     def remove_card(self, item_id: int):
+        focused = self._focused_item_id()
         card = self._cards.pop(item_id, None)
         if card:
+            self._offset = max(0, self._offset - 1)
+            card.on_session_locked()
             self._cards_layout.removeWidget(card)
             card.setParent(None)
             card.deleteLater()
+            self._focused_idx = next(
+                (
+                    i
+                    for i, c in enumerate(self._visible_cards())
+                    if c.item_id == focused
+                ),
+                -1,
+            )
         if item_id in self._selected_ids:
             self._selected_ids.discard(item_id)
             self.selection_changed.emit(len(self._selected_ids))
@@ -211,33 +304,57 @@ class HistoryController(QObject):
         if not item:
             self.remove_card(item_id)
             return
+        if not self._service.matches_filters(
+            item,
+            query=self._active_search_query,
+            tag=self._search_tag_filter or self._active_tag_filter,
+            collection_id=self._active_collection_id,
+        ):
+            self.remove_card(item_id)
+            return
 
         card = self._cards.get(item_id)
         if not card:
             return
 
         idx = self._cards_layout.indexOf(card)
-        self.remove_card(item_id)
+        selected = item_id in self._selected_ids
+        focused = card.property("focused") == "true"
+        card.on_session_locked()
+        self._cards_layout.removeWidget(card)
+        card.setParent(None)
+        card.deleteLater()
 
         new_card = ItemCard(item)
         self._connect_card_signals(new_card)
 
         self._cards[item_id] = new_card
+        new_card._history_item = self._card_meta(item)
+        new_card.set_selected(selected)
+        new_card.set_focused(focused)
         self._cards_layout.insertWidget(max(0, idx), new_card)
         new_card.show()
 
     def refresh_stats(self):
-        stats = self._service.get_stats()
-        try:
-            today_stats = self._service._storage.get_today_stats()
-            combined = {**stats, **today_stats}
-        except Exception:
-            combined = stats
+        combined = None
+        if type(self._service) is HistoryService:
+            combined = self._service.get_combined_stats()
+        if not isinstance(combined, dict):
+            stats = self._service.get_stats()
+            try:
+                today_stats = self._service._storage.get_today_stats()
+                combined = (
+                    {**stats, **today_stats}
+                    if isinstance(today_stats, dict)
+                    else stats
+                )
+            except Exception:
+                combined = stats
         if self._stats_card:
             self._stats_card.update_stats(combined)
         self.stats_updated.emit(combined)
 
-    # ── Watcher Event Receivers ───────────────────────────────────────────────
+    # ── Watcher Event Receivers ─────────────────────────────────────────────
 
     def on_text_captured(self, item_id: int, text: str):
         item = self._service.get_item(item_id)
@@ -249,7 +366,9 @@ class HistoryController(QObject):
             if card:
                 card.update_copy_count(copy_count)
             preview = text[:40] + "…" if len(text) > 40 else text
-            self.status_message.emit(f"Text captured: {preview}  (×{copy_count})")
+            self.status_message.emit(
+                f"Text captured: {preview}  (×{copy_count})"
+            )
 
     def on_image_captured(self, item_id: int, file_path: str):
         item = self._service.get_item(item_id)
@@ -278,7 +397,7 @@ class HistoryController(QObject):
         if card:
             card.update_video_thumb(thumb_path)
 
-    # ── Card Actions ──────────────────────────────────────────────────────────
+    # ── Card Actions ────────────────────────────────────────────────────────
 
     def on_copy(self, item_id: int):
         item = self._service.get_item(item_id)
@@ -292,7 +411,8 @@ class HistoryController(QObject):
         self.record_copy_result(item_id, item)
 
     def on_card_middle_clicked(self, item_id: int):
-        """Copies item content directly to X11/Wayland PRIMARY buffer (for middle-click paste)."""
+        """Copies item content directly to X11/Wayland PRIMARY buffer (for
+        middle-click paste) without triggering primary recapture."""
         item = self._service.get_item(item_id)
         if not item or item.get("is_secret"):
             return
@@ -300,17 +420,31 @@ class HistoryController(QObject):
         if content:
             cb = QApplication.clipboard()
             if cb.supportsSelection():
-                cb.setText(content, QClipboard.Mode.Selection)
-                self.status_message.emit("Copied to PRIMARY buffer (Middle-click paste ready) 🖱️")
+                parent = self.parent()
+                watcher = getattr(parent, "watcher", None)
+                if watcher and hasattr(watcher, "paste_to_primary"):
+                    watcher.paste_to_primary(content)
+                else:
+                    cb.setText(content, QClipboard.Mode.Selection)
+                self.status_message.emit(
+                    "Copied to PRIMARY buffer (Middle-click paste ready) 🖱️"
+                )
 
     def record_copy_result(self, item_id: int, item: dict):
         """Called when a copy operation is finalized (plaintext ready)."""
-        new_count, should_suggest, auto_pinned = self._service.record_copy(item_id)
+        new_count, should_suggest, auto_pinned = self._service.record_copy(
+            item_id
+        )
         card = self._cards.get(item_id)
         if card:
             card.update_copy_count(new_count)
             if auto_pinned:
+                focused = self._focused_item_id()
                 card.update_pin_state(True)
+                updated = self._service.get_item(item_id)
+                if updated:
+                    card._history_item = self._card_meta(updated)
+                self._sort_cards(focused)
 
         if should_suggest:
             preview = (item.get("content") or "")[:40]
@@ -321,28 +455,56 @@ class HistoryController(QObject):
         self.refresh_stats()
 
     def on_pin(self, item_id: int):
+        focused = self._focused_item_id()
         new_state = self._service.toggle_pin(item_id)
         card = self._cards.get(item_id)
         if card:
             card.update_pin_state(new_state)
+            updated = self._service.get_item(item_id)
+            if updated:
+                card._history_item = self._card_meta(updated)
+            self._sort_cards(focused)
         self.refresh_stats()
         self.status_message.emit("Pinned 📌" if new_state else "Unpinned")
 
-    def on_delete(self, item_id: int, secure: bool = False, force: bool = False):
+    def on_delete(
+        self, item_id: int, secure: bool = False, force: bool = False
+    ):
         if secure or force:
-            self._service.delete_item(item_id, secure=secure, force=force)
+            deleted = self._service.delete_item(
+                item_id, secure=secure, force=force
+            )
         else:
-            self._service.delete_item(item_id)
+            deleted = self._service.delete_item(item_id)
+        if not deleted:
+            self.status_message.emit(
+                "Item was not deleted. Pinned items are protected."
+            )
+            return
         self.remove_card(item_id)
         self.refresh_stats()
         self.status_message.emit("Item deleted 🗑")
 
     def on_tag_added(self, item_id: int, tag: str):
-        self._service.add_tag(item_id, tag)
+        tags = self._service.add_tag(item_id, tag)
+        card = self._cards.get(item_id)
+        if card:
+            for saved_tag in tags:
+                card.on_tag_added(saved_tag)
         self.refresh_stats()
 
     def on_tag_removed(self, item_id: int, tag: str):
         self._service.remove_tag(item_id, tag)
+        card = self._cards.get(item_id)
+        if card:
+            normalized = tag.strip().lower()
+            card.on_tag_removed(
+                normalized if normalized.startswith("#") else "#" + normalized
+            )
+            if self._search_tag_filter or self._active_tag_filter:
+                item = self._service.get_item(item_id)
+                if item:
+                    self.add_card(item, at_top=False)
         self.refresh_stats()
 
     def on_reset_count(self, item_id: int):
@@ -365,7 +527,13 @@ class HistoryController(QObject):
         self.reload()
 
     def on_search_text_changed(self, query: str):
-        self._active_search_query = query.strip()
+        match = re.search(r"(?<!\S)(#[\w-]+)(?=\s|$)", query)
+        self._search_tag_filter = match.group(1).lower() if match else None
+        self._active_search_query = (
+            (query[: match.start()] + query[match.end():]).strip()
+            if match
+            else query.strip()
+        )
         self.reload()
 
     def _on_scroll(self, val: int):
@@ -384,7 +552,11 @@ class HistoryController(QObject):
             item = self._cards_layout.itemAt(i)
             widget = item.widget() if item else None
 
-            if widget and isinstance(widget, ItemCard) and not widget.isHidden():
+            if (
+                widget
+                and isinstance(widget, ItemCard)
+                and not widget.isHidden()
+            ):
                 cards.append(widget)
 
         return cards
@@ -410,7 +582,7 @@ class HistoryController(QObject):
             start = visible_ids.index(self._last_clicked_id)
             end = visible_ids.index(item_id)
 
-            for cid in visible_ids[min(start, end) : max(start, end) + 1]:
+            for cid in visible_ids[min(start, end): max(start, end) + 1]:
                 self._selected_ids.add(cid)
                 selected_card = self._cards.get(cid)
                 if selected_card:
@@ -466,12 +638,16 @@ class HistoryController(QObject):
                     card.update_pin_state(new_state)
                 affected += 1
         action_str = "Pinned" if pin else "Unpinned"
-        self.status_message.emit(f"{action_str} {len(self._selected_ids)} items ✓")
+        self._sort_cards(self._focused_item_id())
+        self.status_message.emit(
+            f"{action_str} {len(self._selected_ids)} items ✓"
+        )
         self.refresh_stats()
         return affected
 
     def bulk_delete(self, parent_widget: Optional[QWidget] = None) -> int:
-        """Delete unpinned items among the current selection after confirmation."""
+        """Delete unpinned items among the current selection after
+        confirmation."""
         count = len(self._selected_ids)
         if count == 0:
             return 0
@@ -494,12 +670,19 @@ class HistoryController(QObject):
         self.status_message.emit(f"Deleted {deleted} item(s) ✓")
         return deleted
 
-    def bulk_export(self, parent_widget: Optional[QWidget] = None) -> Optional[str]:
+    def bulk_export(
+        self, parent_widget: Optional[QWidget] = None
+    ) -> Optional[str]:
         """Export currently selected items to a txt or json file."""
         if not self._selected_ids:
             return None
         fmt, ok = QInputDialog.getItem(
-            parent_widget, "Export Format", "Choose format:", ["txt", "json"], 0, False
+            parent_widget,
+            "Export Format",
+            "Choose format:",
+            ["txt", "json"],
+            0,
+            False,
         )
         if not ok:
             return None
@@ -518,12 +701,18 @@ class HistoryController(QObject):
         )
         return path
 
-    def bulk_add_tag(self, parent_widget: Optional[QWidget] = None) -> Optional[str]:
+    def bulk_add_tag(
+        self, parent_widget: Optional[QWidget] = None
+    ) -> Optional[str]:
         """Prompt and add a common tag to all currently selected items."""
         if not self._selected_ids:
             return None
         tag, ok = QInputDialog.getText(
-            parent_widget, "Add Tag", "Tag to add to all selected items:", QLineEdit.EchoMode.Normal, "#"
+            parent_widget,
+            "Add Tag",
+            "Tag to add to all selected items:",
+            QLineEdit.EchoMode.Normal,
+            "#",
         )
         if not ok or not tag.strip():
             return None
@@ -539,7 +728,9 @@ class HistoryController(QObject):
         )
         return tag
 
-    def clear_unpinned_history(self, parent_widget: Optional[QWidget] = None) -> bool:
+    def clear_unpinned_history(
+        self, parent_widget: Optional[QWidget] = None
+    ) -> bool:
         """Prompt Pigeon Doctor confirmation and purge all unpinned items."""
         msg = QMessageBox(parent_widget)
         msg.setWindowTitle("Aura Check 🐦⬛")
@@ -558,6 +749,7 @@ class HistoryController(QObject):
         msg.setDefaultButton(QMessageBox.StandardButton.No)
 
         from ui.window_utils import prepare_dialog_for_current_workspace
+
         prepare_dialog_for_current_workspace(msg)
         if msg.exec() != QMessageBox.StandardButton.Yes:
             return False
@@ -569,13 +761,19 @@ class HistoryController(QObject):
             parent=parent_widget,
         )
         prepare_dialog_for_current_workspace(dialog)
-        dialog.exec()
-
-        for iid in [iid for iid, c in self._cards.items() if not c.is_pinned]:
-            self.remove_card(iid)
-        self._focused_idx = -1
-        self.refresh_stats()
-        self.status_message.emit("🐦⬛ The Pigeon Doctor has cleansed the board.")
+        result = dialog.exec()
+        error = dialog.error
+        dialog.deleteLater()
+        self.reload()
+        if result != dialog.DialogCode.Accepted:
+            if error:
+                self.status_message.emit(
+                    "Could not clear history: " + str(error)
+                )
+            return False
+        self.status_message.emit(
+            "🐦⬛ The Pigeon Doctor has cleansed the board."
+        )
         return True
 
     def _on_card_context_menu(self, pos, card: ItemCard):
@@ -583,21 +781,56 @@ class HistoryController(QObject):
         from PyQt6.QtGui import QAction
 
         menu = QMenu(card)
-        menu.addAction(QAction("⎘ Copy", card, triggered=lambda: self.on_copy(card.item_id)))
+        menu.addAction(
+            QAction(
+                "⎘ Copy", card, triggered=lambda: self.on_copy(card.item_id)
+            )
+        )
 
         if card.item_type == "text":
-            menu.addAction(QAction("🛡️ Send to Vault...", card,
-                                   triggered=lambda: self.send_to_vault_requested.emit(card.item_id)))
+            menu.addAction(
+                QAction(
+                    "🛡️ Send to Vault...",
+                    card,
+                    triggered=lambda: self.send_to_vault_requested.emit(
+                        card.item_id
+                    ),
+                )
+            )
         if card.is_secret:
-            menu.addAction(QAction("🔓 Decrypt (remove lock)", card,
-                                   triggered=lambda: self.decrypt_requested.emit(card.item_id)))
+            menu.addAction(
+                QAction(
+                    "🔓 Decrypt (remove lock)",
+                    card,
+                    triggered=lambda: self.decrypt_requested.emit(
+                        card.item_id
+                    ),
+                )
+            )
         else:
-            menu.addAction(QAction("🔒 Mark as Secret (Encrypt)", card,
-                                   triggered=lambda: self.encrypt_requested.emit(card.item_id)))
+            menu.addAction(
+                QAction(
+                    "🔒 Mark as Secret (Encrypt)",
+                    card,
+                    triggered=lambda: self.encrypt_requested.emit(
+                        card.item_id
+                    ),
+                )
+            )
 
         pin_label = "📍 Unpin" if card.is_pinned else "📌 Pin"
-        menu.addAction(QAction(pin_label, card, triggered=lambda: self.on_pin(card.item_id)))
-        menu.addAction(QAction("✕ Delete", card, triggered=lambda: self.on_delete(card.item_id)))
+        menu.addAction(
+            QAction(
+                pin_label, card, triggered=lambda: self.on_pin(card.item_id)
+            )
+        )
+        menu.addAction(
+            QAction(
+                "✕ Delete",
+                card,
+                triggered=lambda: self.on_delete(card.item_id),
+            )
+        )
 
         menu.exec(card.mapToGlobal(pos))
 
@@ -605,14 +838,9 @@ class HistoryController(QObject):
     # History Maintenance & Reordering
     # ──────────────────────────────────────────
     def enforce_history_limit(self, limit: int = 200) -> None:
-        """Trim unpinned cards if total count exceeds limit."""
-        unpinned = [iid for iid, c in self._cards.items() if not c.is_pinned]
-        excess = len(self._cards) - limit
-        if excess > 0:
-            for iid in unpinned[-excess:]:
-                self._service.delete_item(iid)
-                self.remove_card(iid)
-            self.refresh_stats()
+        """Trim storage independently of pagination and the current filters."""
+        if self._service.enforce_history_limit(limit):
+            self.reload()
 
     def clean_old_captures(self, keep: int = 100) -> int:
         """Delete old capture records beyond keep count."""
@@ -630,10 +858,12 @@ class HistoryController(QObject):
         target_card_id: int,
         cards_view: Optional[QWidget] = None,
     ) -> None:
-        """Update DB sort orders after user drags and drops a card in cards_view."""
+        """Update DB sort orders after user drags and drops a card in
+        cards_view."""
         if not cards_view:
             return
         all_cards = cards_view.all_card_widgets()
+        focused = self._focused_item_id()
         dragged_card = self._cards.get(dragged_id)
         target_card = self._cards.get(target_card_id)
         if (
@@ -642,21 +872,38 @@ class HistoryController(QObject):
             and dragged_card in all_cards
             and target_card in all_cards
         ):
+            if dragged_card.is_pinned != target_card.is_pinned:
+                self.status_message.emit(
+                    "Pinned cards stay above unpinned cards."
+                )
+                return
             all_cards.remove(dragged_card)
             target_idx = all_cards.index(target_card)
             all_cards.insert(target_idx, dragged_card)
 
-            for order, card in enumerate(all_cards):
-                if hasattr(card, "item_id"):
-                    self._service.update_sort_order(card.item_id, order)
+            ranks = self._service.reorder_items(
+                [card.item_id for card in all_cards]
+            )
+            for card in all_cards:
+                card._history_item["sort_order"] = ranks[card.item_id]
 
             cards_view.reorder_widgets(all_cards)
+            self._focused_idx = next(
+                (
+                    i
+                    for i, card in enumerate(all_cards)
+                    if card.item_id == focused
+                ),
+                -1,
+            )
 
     # ──────────────────────────────────────────
     # Keyboard Navigation
     # ──────────────────────────────────────────
     def set_card_focus(self, cards: list[ItemCard], new_idx: int) -> None:
-        """Set keyboard focus highlight on card at index and scroll into view."""
+        """
+        Set keyboard focus highlight on card at index and scroll into view.
+        """
         if 0 <= self._focused_idx < len(cards):
             cards[self._focused_idx].set_focused(False)
 
@@ -667,7 +914,9 @@ class HistoryController(QObject):
             if self._scroll_area:
                 self._scroll_area.ensureWidgetVisible(card)
 
-    def handle_key_press(self, event: QKeyEvent, cards: list[ItemCard]) -> bool:
+    def handle_key_press(
+        self, event: QKeyEvent, cards: list[ItemCard]
+    ) -> bool:
         """
         Handle navigation keys (Up/Down/Return/Escape).
         Returns True if event was consumed, False otherwise.
@@ -701,7 +950,7 @@ class HistoryController(QObject):
                 self.item_activated.emit(card.item_id)
                 return True
         elif key == Qt.Key.Key_Escape:
-            had_state = (self._focused_idx != -1 or bool(self._selected_ids))
+            had_state = self._focused_idx != -1 or bool(self._selected_ids)
             if 0 <= self._focused_idx < len(cards):
                 cards[self._focused_idx].set_focused(False)
             self._focused_idx = -1
@@ -710,4 +959,3 @@ class HistoryController(QObject):
                 return False
             return True
         return False
-

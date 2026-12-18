@@ -24,6 +24,7 @@ class PinSuggestionToast(QFrame):
     suggesting the user to pin a frequently-copied item.
     Disappears after PIN_TOAST_DURATION_MS or when the user clicks Pin/Dismiss.
     """
+
     sig_pin = pyqtSignal(int)  # item_id
     sig_close = pyqtSignal()
 
@@ -46,13 +47,15 @@ class PinSuggestionToast(QFrame):
         layout.setSpacing(6)
 
         # Header
-        header = QLabel(f"📌 You've copied this {PIN_SUGGESTION_THRESHOLD} times — Pin it?")
+        header = QLabel(
+            f"📌 You've copied this {PIN_SUGGESTION_THRESHOLD} times — Pin it?"
+        )
         header.setStyleSheet("color:#77dd98; font-weight:600; font-size:12px;")
         header.setWordWrap(True)
         layout.addWidget(header)
 
         # Preview snippet
-        snippet = QLabel(f"\"{preview}\"")
+        snippet = QLabel(f'"{preview}"')
         snippet.setStyleSheet("color:#888; font-size:11px;")
         snippet.setWordWrap(True)
         snippet.setMaximumWidth(310)
@@ -66,9 +69,10 @@ class PinSuggestionToast(QFrame):
         dismiss_btn = QPushButton("Dismiss")
         dismiss_btn.setFixedHeight(26)
         dismiss_btn.setStyleSheet(
-            "QPushButton { background:#1a1c1e; color:#7e868a; border:1px solid #292d30;"
-            "border-radius:5px; padding:0 12px; font-size:11px; }"
-            "QPushButton:hover { color:#d2d6d8; border-color:#363b3f; background:#222528; }"
+            "QPushButton { background:#1a1c1e; color:#7e868a; border:1px "
+            "solid #292d30;border-radius:5px; padding:0 12px; "
+            "font-size:11px; }QPushButton:hover { color:#d2d6d8; "
+            "border-color:#363b3f; background:#222528; }"
         )
         dismiss_btn.clicked.connect(self._dismiss)
         btn_row.addWidget(dismiss_btn)

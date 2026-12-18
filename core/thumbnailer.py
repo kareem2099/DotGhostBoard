@@ -8,8 +8,11 @@ Fails gracefully if ffmpeg is not installed — never crashes the app.
 import os
 import subprocess
 
-_USER_DATA = os.path.join(os.path.expanduser("~"), ".config", "dotghostboard")
-THUMB_DIR  = os.path.join(_USER_DATA, "thumbnails")
+_USER_DATA = os.getenv(
+    "DOTGHOST_HOME",
+    os.path.join(os.path.expanduser("~"), ".config", "dotghostboard"),
+)
+THUMB_DIR = os.path.join(_USER_DATA, "thumbnails")
 
 
 def _ensure_thumb_dir():
@@ -34,12 +37,16 @@ def extract_video_thumb(video_path: str, item_id: int) -> str | None:
         result = subprocess.run(
             [
                 "ffmpeg",
-                "-ss", "0",
-                "-i", video_path,
-                "-frames:v", "1",
-                "-vf", "scale=300:-1",    # max-width 300px, keep aspect ratio
+                "-ss",
+                "0",
+                "-i",
+                video_path,
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=300:-1",  # max-width 300px, keep aspect ratio
                 out_path,
-                "-y",                     # overwrite if exists
+                "-y",  # overwrite if exists
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

@@ -86,7 +86,8 @@ class SecurityController(QObject):
             self._unlock_pending = True
             try:
                 self._service.set_session_key(key)
-                if self.vault_unlock_callback and not self.vault_unlock_callback():
+                if (self.vault_unlock_callback
+                        and not self.vault_unlock_callback()):
                     self.lock()
                     return False
             finally:
@@ -104,8 +105,12 @@ class SecurityController(QObject):
         dlg = LockScreen(setup=False, parent=dlg_parent)
         from ui.window_utils import prepare_dialog_for_current_workspace
         prepare_dialog_for_current_workspace(dlg)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            key = dlg.get_key()
+        try:
+            accepted = dlg.exec() == QDialog.DialogCode.Accepted
+            key = dlg.get_key() if accepted else None
+        finally:
+            dlg.deleteLater()
+        if accepted:
             if key is None:
                 return False
             try:
@@ -115,16 +120,25 @@ class SecurityController(QObject):
                 logger.warning("Could not open the Vault key", exc_info=True)
                 self.lock()
                 message = (
-                    "The Vault key is damaged or unavailable. DotGhostBoard remains locked. "
-                    "Your Vault has not been reset or deleted. Check your Vault file and backups."
+                    "The Vault key is damaged or unavailable. "
+                    "DotGhostBoard remains locked. "
+                    "Your Vault has not been reset or deleted. "
+                    "Check your Vault file and backups."
                 )
                 self.status_message.emit(f"⚠ {message}")
-                QMessageBox.warning(dlg_parent, "Could not open The Vault", message)
+                QMessageBox.warning(
+                    dlg_parent, "Could not open The Vault", message
+                )
                 return False
             except (ValueError, RuntimeError):
-                logger.warning("Could not unlock the session and Vault", exc_info=True)
+                logger.warning(
+                    "Could not unlock the session and Vault", exc_info=True
+                )
                 self.lock()
-                self.status_message.emit("⚠ Could not unlock DotGhostBoard and the Vault. Both remain locked.")
+                self.status_message.emit(
+                    "⚠ Could not unlock DotGhostBoard and the Vault. "
+                    "Both remain locked."
+                )
                 return False
             self.status_message.emit("🔓 Unlocked")
             return True

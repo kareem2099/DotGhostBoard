@@ -19,11 +19,22 @@ from typing import TYPE_CHECKING
 
 import os
 from PyQt6.QtWidgets import (
-    QVBoxLayout, QHBoxLayout, QFormLayout,
-    QSpinBox, QCheckBox, QComboBox, QLabel,
-    QPushButton, QFrame,
-    QListWidget, QListWidgetItem, QAbstractItemView, QLineEdit,
-    QWidget, QFileDialog, QScrollArea,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFormLayout,
+    QSpinBox,
+    QCheckBox,
+    QComboBox,
+    QLabel,
+    QPushButton,
+    QFrame,
+    QListWidget,
+    QListWidgetItem,
+    QAbstractItemView,
+    QLineEdit,
+    QWidget,
+    QFileDialog,
+    QScrollArea,
 )
 from PyQt6.QtCore import Qt
 
@@ -34,6 +45,7 @@ if TYPE_CHECKING:
 # ══════════════════════════════════════════════════════════════
 # E009 — App Filter Editor  (Eclipse sub-widget)
 # ══════════════════════════════════════════════════════════════
+
 
 class AppFilterEditor(QWidget):
     """
@@ -106,7 +118,9 @@ class AppFilterEditor(QWidget):
         edit_row.setSpacing(6)
 
         self._app_input = QLineEdit()
-        self._app_input.setPlaceholderText("e.g.  keepassxc   or   gnome-keyring")
+        self._app_input.setPlaceholderText(
+            "e.g.  keepassxc   or   gnome-keyring"
+        )
         self._app_input.setObjectName("AppFilterInput")
         self._app_input.returnPressed.connect(self._add_app)
 
@@ -156,7 +170,8 @@ class AppFilterEditor(QWidget):
 
     def get_mode(self) -> str:
         return (
-            "blacklist" if self._mode_combo.currentIndex() == 0
+            "blacklist"
+            if self._mode_combo.currentIndex() == 0
             else "whitelist"
         )
 
@@ -171,6 +186,7 @@ class AppFilterEditor(QWidget):
 # General Tab
 # ══════════════════════════════════════════════════════════════
 
+
 def build_general_tab(dialog: "SettingsDialog") -> QWidget:
     """
     Build and return the General settings tab widget.
@@ -178,7 +194,7 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
     Calls dialog helpers: dialog._hsep(), dialog._open_tag_manager(),
     dialog._on_autostart_toggled(), dialog._manual_check_update().
     """
-    tab    = QWidget()
+    tab = QWidget()
     layout = QVBoxLayout(tab)
     layout.setContentsMargins(12, 16, 12, 12)
     layout.setSpacing(14)
@@ -232,37 +248,53 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
 
     # Hide window on selection / Enter (Issue #1)
     dialog._hide_on_select = QCheckBox("Hide window on selection / Enter")
-    dialog._hide_on_select.setChecked(bool(dialog._settings.get("hide_on_select", False)))
+    dialog._hide_on_select.setChecked(
+        bool(dialog._settings.get("hide_on_select", False))
+    )
     dialog._hide_on_select.setToolTip(
         "Automatically hides the window back to the background/tray\n"
-        "after pressing Enter (or double-clicking) to select/copy a clip.\n"
-        "Ideal for keyboard-centric workflows and tiling window managers (i3, Qtile, bspwm)."
+        "after pressing Enter (or double-clicking) to select/copy a "
+        "clip.\nIdeal for keyboard-centric workflows and tiling window "
+        "managers (i3, Qtile, bspwm)."
     )
     form.addRow("Behavior:", dialog._hide_on_select)
 
     # Monitor mouse selection (Issue #2)
-    dialog._monitor_primary = QCheckBox("Monitor mouse selection (PRIMARY clipboard)")
-    dialog._monitor_primary.setChecked(bool(dialog._settings.get("monitor_primary_selection", False)))
+    dialog._monitor_primary = QCheckBox(
+        "Monitor mouse selection (PRIMARY clipboard)"
+    )
+    dialog._monitor_primary.setChecked(
+        bool(dialog._settings.get("monitor_primary_selection", False))
+    )
     dialog._monitor_primary.setToolTip(
-        "Automatically captures text highlighted with the mouse (X11 PRIMARY selection)\n"
-        "without needing to press Ctrl+C.\n"
-        "Includes smart anti-flood debouncing and drag consolidation."
+        "Automatically captures text highlighted with the mouse (X11 "
+        "PRIMARY selection)\nwithout needing to press Ctrl+C.\nIncludes "
+        "smart anti-flood debouncing and drag consolidation."
     )
     form.addRow("Selection:", dialog._monitor_primary)
 
     # Sync mouse selection to Ctrl+V
-    dialog._sync_primary = QCheckBox("Sync mouse selection to Ctrl+V clipboard")
-    dialog._sync_primary.setChecked(bool(dialog._settings.get("sync_primary_to_clipboard", True)))
-    dialog._sync_primary.setToolTip(
-        "Automatically updates the system Ctrl+V clipboard when you select text with the mouse,\n"
-        "so pressing Ctrl+V immediately pastes your mouse selection."
+    dialog._sync_primary = QCheckBox(
+        "Sync mouse selection to Ctrl+V clipboard"
     )
+    dialog._sync_primary.setChecked(
+        bool(dialog._settings.get("sync_primary_to_clipboard", True))
+    )
+    dialog._sync_primary.setToolTip(
+        "Automatically updates the system Ctrl+V clipboard when you "
+        "select text with the mouse,\nso pressing Ctrl+V immediately "
+        "pastes your mouse selection."
+    )
+    dialog._sync_primary.setEnabled(dialog._monitor_primary.isChecked())
+    dialog._monitor_primary.toggled.connect(dialog._sync_primary.setEnabled)
     form.addRow("Clipboard:", dialog._sync_primary)
 
     # Audio feedback
     dialog._custom_sound_path = dialog._settings.get("custom_sound_path", "")
     dialog._capture_sound = QCheckBox("Sound feedback on capture")
-    dialog._capture_sound.setChecked(bool(dialog._settings.get("capture_sound_enabled", False)))
+    dialog._capture_sound.setChecked(
+        bool(dialog._settings.get("capture_sound_enabled", False))
+    )
     dialog._capture_sound.setToolTip(
         "Plays a quiet, subtle audio pop whenever text or images\n"
         "are captured into the clipboard in the background."
@@ -273,24 +305,43 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
     form.addRow("Audio:", dialog._capture_sound)
 
     from core.paths import resource_path
+
     sound_presets = [
-        ("Ghost Pop (Default)", resource_path("data", "assets", "sounds", "ghost_pop.wav")),
-        ("Crystal Chime", resource_path("data", "assets", "sounds", "ghost_chime.wav")),
-        ("Tactile Click", resource_path("data", "assets", "sounds", "ghost_click.wav")),
-        ("Cyber Beam", resource_path("data", "assets", "sounds", "ghost_beam.wav")),
+        (
+            "Ghost Pop (Default)",
+            resource_path("data", "assets", "sounds", "ghost_pop.wav"),
+        ),
+        (
+            "Crystal Chime",
+            resource_path("data", "assets", "sounds", "ghost_chime.wav"),
+        ),
+        (
+            "Tactile Click",
+            resource_path("data", "assets", "sounds", "ghost_click.wav"),
+        ),
+        (
+            "Cyber Beam",
+            resource_path("data", "assets", "sounds", "ghost_beam.wav"),
+        ),
     ]
 
     sound_combo = QComboBox()
     sound_combo.setFixedHeight(28)
-    sound_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    sound_combo.setSizeAdjustPolicy(
+        QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+    )
     sound_combo.setMinimumContentsLength(18)
-    sound_combo.setToolTip("Choose a built-in sound preset or load an external audio file")
+    sound_combo.setToolTip(
+        "Choose a built-in sound preset or load an external audio file"
+    )
     for label, path in sound_presets:
         sound_combo.addItem(f"🎵 {label}", userData=path)
     sound_combo.addItem("📂 Choose Custom File…", userData="__custom__")
 
     # Match initial selection
-    curr_path = dialog._custom_sound_path or resource_path("data", "assets", "sounds", "ghost_pop.wav")
+    curr_path = dialog._custom_sound_path or resource_path(
+        "data", "assets", "sounds", "ghost_pop.wav"
+    )
     matched = False
     for i, (_, path) in enumerate(sound_presets):
         if curr_path and os.path.abspath(curr_path) == os.path.abspath(path):
@@ -298,11 +349,16 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
             matched = True
             break
     if not matched and dialog._custom_sound_path:
-        sound_combo.insertItem(len(sound_presets), f"🎵 {os.path.basename(dialog._custom_sound_path)}", userData=dialog._custom_sound_path)
+        sound_combo.insertItem(
+            len(sound_presets),
+            f"🎵 {os.path.basename(dialog._custom_sound_path)}",
+            userData=dialog._custom_sound_path,
+        )
         sound_combo.setCurrentIndex(len(sound_presets))
 
     def _on_test_sound():
         from core.audio import play_capture_sound
+
         play_capture_sound(dialog._custom_sound_path or sound_presets[0][1])
 
     def _restore_sound_selection():
@@ -323,14 +379,17 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
             )
             if file_path:
                 from core.audio import validate_audio_file
+
                 valid, err = validate_audio_file(file_path)
                 if not valid:
                     from PyQt6.QtWidgets import QMessageBox
+
                     QMessageBox.warning(
                         dialog,
                         "Invalid Audio File",
-                        f"Cannot use this audio file for clipboard feedback:\n\n{err}\n\n"
-                        "Please choose a short UI sound effect (under 2 seconds).",
+                        "Cannot use this audio file for clipboard"
+                        f" feedback:\n\n{err}\n\nPlease choose a short UI"
+                        " sound effect (under 2 seconds).",
                     )
                     _restore_sound_selection()
                     return
@@ -341,7 +400,9 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
                 # Check if custom slot already exists
                 if sound_combo.count() > len(sound_presets) + 1:
                     sound_combo.removeItem(len(sound_presets))
-                sound_combo.insertItem(len(sound_presets), custom_label, userData=file_path)
+                sound_combo.insertItem(
+                    len(sound_presets), custom_label, userData=file_path
+                )
                 sound_combo.setCurrentIndex(len(sound_presets))
                 sound_combo.blockSignals(False)
                 _on_test_sound()
@@ -365,19 +426,25 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
 
     # Launch on startup (Autostart)
     from core.autostart import get_autostart_state
+
     current_autostart = get_autostart_state()
-    dialog._autostart_chk = QCheckBox("Launch on system startup (start in tray)")
+    dialog._autostart_chk = QCheckBox(
+        "Launch on system startup (start in tray)"
+    )
     dialog._autostart_chk.setChecked(current_autostart.enabled)
     dialog._autostart_chk.setToolTip(
-        "Automatically launches DotGhostBoard minimized in the system tray when you log in.\n"
-        "Supports all distribution formats (DEB, AppImage, Arch Linux, Portable)."
+        "Automatically launches DotGhostBoard minimized in the system "
+        "tray when you log in.\nSupports all distribution formats (DEB, "
+        "AppImage, Arch Linux, Portable)."
     )
     dialog._autostart_chk.toggled.connect(dialog._on_autostart_toggled)
     form.addRow("Autostart:", dialog._autostart_chk)
 
     # Auto Update
     dialog._auto_update = QCheckBox("Check for updates on startup")
-    dialog._auto_update.setChecked(bool(dialog._settings.get("auto_update_check", True)))
+    dialog._auto_update.setChecked(
+        bool(dialog._settings.get("auto_update_check", True))
+    )
     dialog._auto_update.setToolTip(
         "Automatically checks GitHub for new releases.\n"
         "If found, a gift icon 🎁 appears in the dashboard."
@@ -407,7 +474,7 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
     )
     _channel_items = [
         ("🟢  Stable  (Recommended)", "stable"),
-        ("🟡  Beta  (Pre-releases)",  "beta"),
+        ("🟡  Beta  (Pre-releases)", "beta"),
         ("🔴  Alpha  (Bleeding edge)", "alpha"),
     ]
     current_channel = dialog._settings.get("update_channel", "stable")
@@ -415,7 +482,11 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
         dialog._update_channel.addItem(label, userData=value)
     # Set current index based on stored value
     _channel_values = [v for _, v in _channel_items]
-    _channel_idx    = _channel_values.index(current_channel) if current_channel in _channel_values else 0
+    _channel_idx = (
+        _channel_values.index(current_channel)
+        if current_channel in _channel_values
+        else 0
+    )
     dialog._update_channel.setCurrentIndex(_channel_idx)
 
     form.addRow("Update Channel:", dialog._update_channel)
@@ -450,10 +521,16 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
 
     hint_title = QLabel("Global Hotkeys")
     hint_title.setStyleSheet("color:#6c767d; font-size:11px; font-weight:600;")
-    hint_label1 = QLabel("Ctrl + Alt + V       →   Toggle Dashboard (Show/Hide)")
-    hint_label1.setStyleSheet("color:#8dd5a2; font-size:12px; font-family:monospace;")
+    hint_label1 = QLabel(
+        "Ctrl + Alt + V       →   Toggle Dashboard (Show/Hide)"
+    )
+    hint_label1.setStyleSheet(
+        "color:#8dd5a2; font-size:12px; font-family:monospace;"
+    )
     hint_label2 = QLabel("Ctrl + Alt + Space   →   Spotlight Quick Search")
-    hint_label2.setStyleSheet("color:#8dd5a2; font-size:12px; font-family:monospace;")
+    hint_label2.setStyleSheet(
+        "color:#8dd5a2; font-size:12px; font-family:monospace;"
+    )
 
     btn_row = QHBoxLayout()
     cfg_shortcuts_btn = QPushButton("Configure Global Shortcuts")
@@ -481,13 +558,15 @@ def build_general_tab(dialog: "SettingsDialog") -> QWidget:
 
     def _on_configure_shortcuts():
         from core.shortcuts import setup_shortcuts
+
         ok, msg = setup_shortcuts()
+        shortcut_status.setToolTip(msg or "")
         if ok:
             shortcut_status.setStyleSheet("color:#77dd98; font-size:11px;")
             shortcut_status.setText("✓ Configured")
         else:
             shortcut_status.setStyleSheet("color:#e06c75; font-size:11px;")
-            shortcut_status.setText("⚠ Check settings")
+            shortcut_status.setText(f"⚠ {msg}" if msg else "⚠ Check settings")
 
     cfg_shortcuts_btn.clicked.connect(_on_configure_shortcuts)
     btn_row.addWidget(cfg_shortcuts_btn)

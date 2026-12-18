@@ -2,7 +2,8 @@
 ui/widgets/__init__.py
 ───────────────────────
 Package initializer for DotGhostBoard UI widgets.
-Re-exports public widget classes and helper functions for backward compatibility:
+Re-exports public widget classes and helper functions for backward
+compatibility:
     from ui.widgets import ItemCard, StatsHeaderCard, TagChip, TagInputRow
 """
 

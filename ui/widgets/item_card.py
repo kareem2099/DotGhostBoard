@@ -9,9 +9,15 @@ import json as _json
 import logging
 import webbrowser
 from PyQt6.QtWidgets import (
-    QFrame, QHBoxLayout, QVBoxLayout,
-    QLabel, QPushButton, QSizePolicy, QApplication,
-    QGraphicsOpacityEffect, QWidget
+    QFrame,
+    QHBoxLayout,
+    QVBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QApplication,
+    QGraphicsOpacityEffect,
+    QWidget,
 )
 from PyQt6.QtGui import QPixmap, QDrag, QPainter, QPen, QColor
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QMimeData, QByteArray
@@ -44,36 +50,40 @@ class ItemCard(QFrame):
         _build_tags()             — tag chips + inline tag input
     """
 
-    sig_copy        = pyqtSignal(int)
-    sig_pin         = pyqtSignal(int)
-    sig_delete      = pyqtSignal(int)
-    sig_tag_added   = pyqtSignal(int, str)
+    sig_copy = pyqtSignal(int)
+    sig_pin = pyqtSignal(int)
+    sig_delete = pyqtSignal(int)
+    sig_tag_added = pyqtSignal(int, str)
     sig_tag_removed = pyqtSignal(int, str)
-    sig_clicked     = pyqtSignal(int, object)
+    sig_clicked = pyqtSignal(int, object)
     sig_reset_count = pyqtSignal(int)
     sig_send_to_vault = pyqtSignal(int)
-    sig_smart_action  = pyqtSignal(int, str)   # (item_id, action_name)
-    sig_activated     = pyqtSignal(int)        # item_id (emitted on double-click selection)
-    sig_middle_clicked = pyqtSignal(int)       # item_id (emitted on middle click for PRIMARY buffer)
+    sig_smart_action = pyqtSignal(int, str)  # (item_id, action_name)
+    # item_id (emitted on double-click selection)
+    sig_activated = pyqtSignal(int)
+    # item_id (emitted on middle click for PRIMARY buffer)
+    sig_middle_clicked = pyqtSignal(int)
 
     # E003: emitted when the card asks Dashboard for the active key
-    sig_reveal_requested = pyqtSignal(int)   # (item_id)
+    sig_reveal_requested = pyqtSignal(int)  # (item_id)
 
     def __init__(self, item: dict, parent=None):
         super().__init__(parent)
-        self.item_id   = item["id"]
+        self.item_id = item["id"]
         self.item_type = item.get("type", "text")
         self.is_pinned = bool(item.get("is_pinned", 0))
-        self.is_secret = bool(item.get("is_secret", 0))   # E003
+        self.is_secret = bool(item.get("is_secret", 0))  # E003
         self._copy_count = item.get("copy_count", 0) or 0
         self._created_at_iso = item.get("created_at", "")
         self._time_meta: QLabel | None = None
 
-        self._file_path   = item.get("content", "")
-        self._preview     = item.get("preview") or self._file_path
-        self._img_label:  QLabel | None        = None
-        self._tag_row:    TagInputRow | None   = None
-        self._count_badge: QLabel | None       = None   # copy count pill
+        self._file_path = (
+            item.get("content", "") if self.item_type != "text" else ""
+        )
+        self._preview = item.get("preview") or self._file_path
+        self._img_label: QLabel | None = None
+        self._tag_row: TagInputRow | None = None
+        self._count_badge: QLabel | None = None  # copy count pill
 
         # E003: revealed state — True while decrypted content is visible
         self._is_revealed: bool = False
@@ -81,7 +91,9 @@ class ItemCard(QFrame):
         self.setObjectName("ItemCard")
         self.setProperty("pinned", str(self.is_pinned).lower())
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
+        )
 
         self._build_ui(item)
 
@@ -93,9 +105,17 @@ class ItemCard(QFrame):
         main_layout.setContentsMargins(14, 10, 14, 10)
         main_layout.setSpacing(7)
 
+        initial_tags = self._resolve_initial_tags(item)
         main_layout.addLayout(self._build_top_row(item))
-        self._build_preview(item, main_layout)
-        self._build_tags(main_layout)
+        self._build_preview(item, main_layout, initial_tags)
+        self._build_tags(main_layout, initial_tags)
+
+    def _resolve_initial_tags(self, item: dict) -> list[str]:
+        """Reuse tags already present on item dict; query DB only if absent."""
+        if "tags" in item:
+            raw = item.get("tags") or ""
+            return [t.strip() for t in raw.split(",") if t.strip()]
+        return storage.get_tags(self.item_id)
 
     # ──────────────────────────────────────────────────────────
     # _build_top_row — drag handle + badges + metadata
@@ -150,7 +170,9 @@ class ItemCard(QFrame):
             self._mouse_badge.setObjectName("MouseBadge")
             self._mouse_badge.setFixedHeight(18)
             self._mouse_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self._mouse_badge.setToolTip("Captured via mouse selection (PRIMARY clipboard)")
+            self._mouse_badge.setToolTip(
+                "Captured via mouse selection (PRIMARY clipboard)"
+            )
             self._mouse_badge.setStyleSheet("""
                 QLabel#MouseBadge {
                     background: #142820;
@@ -176,7 +198,9 @@ class ItemCard(QFrame):
         self._count_badge.setFixedHeight(18)
         self._count_badge.setToolTip("Click to reset copy count")
         self._count_badge.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._count_badge.mousePressEvent = lambda e: self.sig_reset_count.emit(self.item_id)
+        self._count_badge.mousePressEvent = (
+            lambda e: self.sig_reset_count.emit(self.item_id)
+        )
         self._apply_count_badge_style(self._copy_count)
         top_row.addWidget(self._count_badge)
 
@@ -217,25 +241,19 @@ class ItemCard(QFrame):
         self.pin_btn.setProperty("pinned", str(self.is_pinned).lower())
         self.pin_btn.setFixedSize(26, 26)
         self.pin_btn.setToolTip("Pin / Unpin")
-        self.pin_btn.clicked.connect(
-            lambda: self.sig_pin.emit(self.item_id)
-        )
+        self.pin_btn.clicked.connect(lambda: self.sig_pin.emit(self.item_id))
 
         copy_btn = QPushButton("⎘")
         copy_btn.setObjectName("CopyBtn")
         copy_btn.setFixedSize(26, 26)
         copy_btn.setToolTip("Copy to Clipboard")
-        copy_btn.clicked.connect(
-            lambda: self.sig_copy.emit(self.item_id)
-        )
+        copy_btn.clicked.connect(lambda: self.sig_copy.emit(self.item_id))
 
         del_btn = QPushButton("✕")
         del_btn.setObjectName("DeleteBtn")
         del_btn.setFixedSize(26, 26)
         del_btn.setToolTip("Delete (pinned items are protected)")
-        del_btn.clicked.connect(
-            lambda: self.sig_delete.emit(self.item_id)
-        )
+        del_btn.clicked.connect(lambda: self.sig_delete.emit(self.item_id))
 
         actions.addWidget(self.pin_btn)
         actions.addWidget(copy_btn)
@@ -245,19 +263,25 @@ class ItemCard(QFrame):
             vault_btn.setObjectName("VaultBtn")
             vault_btn.setFixedSize(26, 26)
             vault_btn.setToolTip("Send to Secret Vault (Encrypted)")
-            vault_btn.clicked.connect(lambda: self.sig_send_to_vault.emit(self.item_id))
+            vault_btn.clicked.connect(
+                lambda: self.sig_send_to_vault.emit(self.item_id)
+            )
             actions.addWidget(vault_btn)
 
         actions.addWidget(del_btn)
 
         return actions
 
-
-
     # ──────────────────────────────────────────────────────────
     # _build_preview — text / image / video / secret content
     # ──────────────────────────────────────────────────────────
-    def _build_preview(self, item: dict, main_layout: QVBoxLayout) -> None:
+
+    def _build_preview(
+        self,
+        item: dict,
+        main_layout: QVBoxLayout,
+        initial_tags: list[str] | None = None,
+    ) -> None:
         """Add the content preview widget(s) to main_layout in-place."""
         if self.is_secret:
             # E003: two widgets, toggle visibility — no QStackedWidget
@@ -266,6 +290,7 @@ class ItemCard(QFrame):
             main_layout.addWidget(self._overlay_widget)
 
             self._revealed_label = QLabel()
+            self._revealed_label.setTextFormat(Qt.TextFormat.PlainText)
             self._revealed_label.setObjectName("ItemText")
             self._revealed_label.setWordWrap(True)
             self._revealed_label.setTextInteractionFlags(
@@ -282,16 +307,26 @@ class ItemCard(QFrame):
                 main_layout.addWidget(content_widget)
             # Smart Actions bar — only for text items with detected patterns
             if item.get("type") == "text" and not self.is_secret:
-                smart_bar = self._build_smart_actions(item.get("content", ""))
+                smart_bar = self._build_smart_actions(
+                    item.get("content", ""), initial_tags
+                )
                 if smart_bar:
                     main_layout.addWidget(smart_bar)
 
     # ──────────────────────────────────────────────────────────
     # _build_tags — tag chips + inline tag input
     # ──────────────────────────────────────────────────────────
-    def _build_tags(self, main_layout: QVBoxLayout) -> None:
+    def _build_tags(
+        self,
+        main_layout: QVBoxLayout,
+        initial_tags: list[str] | None = None,
+    ) -> None:
         """Add the W002 tag input row to main_layout in-place."""
-        current_tags = storage.get_tags(self.item_id)
+        current_tags = (
+            initial_tags
+            if initial_tags is not None
+            else storage.get_tags(self.item_id)
+        )
         self._tag_row = TagInputRow(self.item_id, current_tags)
         self._tag_row.sig_tag_added.connect(
             lambda tag: self.sig_tag_added.emit(self.item_id, tag)
@@ -301,22 +336,51 @@ class ItemCard(QFrame):
         )
         main_layout.addWidget(self._tag_row)
 
+    @staticmethod
+    def _copy_smart_text(text: str) -> None:
+        """Copy smart-action output without triggering watcher recapture."""
+        app = QApplication.instance()
+        dash = app.property("main_dashboard") if app else None
+        watcher = getattr(dash, "watcher", None) if dash else None
+        if watcher is not None:
+            watcher.paste_item_to_clipboard({"type": "text", "content": text})
+            return
+        QApplication.clipboard().setText(text)
+
     # ──────────────────────────────────────────────────────────
     # Smart Actions bar
     # ──────────────────────────────────────────────────────────
-    def _build_smart_actions(self, content: str) -> QWidget | None:
+    def _build_smart_actions(
+        self, content: str, existing_tags: list[str] | None = None
+    ) -> QWidget | None:
         """
         Build a compact inline action bar based on detected content patterns.
         Returns None if no relevant patterns are found (keeps UI clean).
         """
-        try:
-            from core.security.auto_tagger import detect_tags
-            tags = detect_tags(content)
-        except Exception:
-            return None
+        smart_tags = {"#link", "#json", "#email", "#ip", "#secret"}
+        if existing_tags:
+            tags = [t for t in existing_tags if t in smart_tags]
+        else:
+            tags = []
+        if not tags:
+            try:
+                from core.security.auto_tagger import detect_tags
+
+                tags = detect_tags(content)
+            except Exception:
+                return None
 
         if not tags:
             return None
+
+        # Scan at most the bounded prefix so regex extractors stay sub-ms.
+        from core.security.auto_tagger import MAX_AUTO_TAG_CHARS
+
+        scan = (
+            content[:MAX_AUTO_TAG_CHARS]
+            if len(content) > MAX_AUTO_TAG_CHARS
+            else content
+        )
 
         bar = QFrame()
         bar.setObjectName("SmartActionsBar")
@@ -351,56 +415,84 @@ class ItemCard(QFrame):
 
         if "#link" in tags:
             import re
-            urls = re.findall(r"https?://[^\s'\"<>]{3,}", content)
-            if urls:
-                url = urls[0]
-                layout.addWidget(_make_btn(
-                    "🔗 Open Link", f"Open in browser: {url[:60]}",
-                    lambda _, u=url: webbrowser.open(u)
-                ))
+
+            match = re.search(r"https?://[^\s'\"<>]{3,}", scan)
+            if match:
+                url = match.group(0)
+                layout.addWidget(
+                    _make_btn(
+                        "🔗 Open Link",
+                        f"Open in browser: {url[:60]}",
+                        lambda _, u=url: webbrowser.open(u),
+                    )
+                )
                 added = True
 
         if "#json" in tags:
+
             def _format_json():
                 try:
-                    pretty = _json.dumps(_json.loads(content), indent=2, ensure_ascii=False)
-                    QApplication.clipboard().setText(pretty)
+                    record = storage.get_item_by_id(self.item_id)
+                    raw = record["content"] if record else ""
+                    pretty = _json.dumps(
+                        _json.loads(raw), indent=2, ensure_ascii=False
+                    )
+                    self._copy_smart_text(pretty)
                 except Exception:
                     pass
                 self.sig_smart_action.emit(self.item_id, "format_json")
-            layout.addWidget(_make_btn("{ } Format JSON", "Format and copy as pretty JSON", _format_json))
+
+            layout.addWidget(
+                _make_btn(
+                    "{ } Format JSON",
+                    "Format and copy as pretty JSON",
+                    _format_json,
+                )
+            )
             added = True
 
         if "#email" in tags:
             import re
-            emails = re.findall(r"[\w._%+\-]+@[\w.\-]+\.[A-Za-z]{2,}", content)
-            if emails:
-                mail = emails[0]
-                layout.addWidget(_make_btn(
-                    "✉ Compose", f"Open email to {mail}",
-                    lambda _, m=mail: webbrowser.open(f"mailto:{m}")
-                ))
+
+            match = re.search(r"[\w._%+\-]+@[\w.\-]+\.[A-Za-z]{2,}", scan)
+            if match:
+                mail = match.group(0)
+                layout.addWidget(
+                    _make_btn(
+                        "✉ Compose",
+                        f"Open email to {mail}",
+                        lambda _, m=mail: webbrowser.open(f"mailto:{m}"),
+                    )
+                )
                 added = True
 
         if "#ip" in tags:
             import re
-            ips = re.findall(
+
+            match = re.search(
                 r"\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}"
-                r"(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b", content
+                r"(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b",
+                scan,
             )
-            if ips:
-                ip = ips[0]
-                layout.addWidget(_make_btn(
-                    "📡 Copy IP", f"Copy IP address: {ip}",
-                    lambda _, i=ip: QApplication.clipboard().setText(i)
-                ))
+            if match:
+                ip = match.group(0)
+                layout.addWidget(
+                    _make_btn(
+                        "📡 Copy IP",
+                        f"Copy IP address: {ip}",
+                        lambda _, i=ip: self._copy_smart_text(i),
+                    )
+                )
                 added = True
 
         if "#secret" in tags:
-            layout.addWidget(_make_btn(
-                "🛡 → Vault", "Move this secret to The Vault (encrypted)",
-                lambda: self.sig_send_to_vault.emit(self.item_id)
-            ))
+            layout.addWidget(
+                _make_btn(
+                    "🛡 → Vault",
+                    "Move this secret to The Vault (encrypted)",
+                    lambda: self.sig_send_to_vault.emit(self.item_id),
+                )
+            )
             added = True
 
         if not added:
@@ -436,7 +528,9 @@ class ItemCard(QFrame):
         lock_icon.setStyleSheet("font-size: 20px;")
 
         hint = QLabel("Encrypted — click  👁 Reveal  to view")
-        hint.setStyleSheet("color: #ff990088; font-size: 12px; font-style: italic;")
+        hint.setStyleSheet(
+            "color: #ff990088; font-size: 12px; font-style: italic;"
+        )
 
         layout.addWidget(lock_icon)
         layout.addWidget(hint)
@@ -454,7 +548,9 @@ class ItemCard(QFrame):
             self.sig_reveal_requested.emit(self.item_id)
 
     def reveal_content(self, plaintext: str):
-        """Called by Dashboard after decryption — show plaintext, hide overlay."""
+        """
+        Called by Dashboard after decryption — show plaintext, hide overlay.
+        """
         text = plaintext
         if len(text) > PREVIEW_MAX_LEN:
             text = text[:PREVIEW_MAX_LEN] + "…"
@@ -470,7 +566,7 @@ class ItemCard(QFrame):
     def _lock_content(self):
         """Hide plaintext, show overlay again."""
         self._revealed_label.hide()
-        self._revealed_label.setText("")   # clear from memory
+        self._revealed_label.setText("")  # clear from memory
         self._overlay_widget.show()
 
         self._is_revealed = False
@@ -495,6 +591,7 @@ class ItemCard(QFrame):
     # ──────────────────────────────────────────────────────────
     def _build_content(self, item: dict) -> QLabel | None:
         label = QLabel()
+        label.setTextFormat(Qt.TextFormat.PlainText)
         label.setObjectName("ItemText")
         label.setWordWrap(True)
 
@@ -563,7 +660,8 @@ class ItemCard(QFrame):
     # S001: Lazy thumbnail loader
     # ──────────────────────────────────────────────────────────
     def _load_thumbnail(self):
-        """S001: Load thumbnail — QImageReader decodes at display size directly."""
+        """S001: Load thumbnail — QImageReader decodes at display size
+        directly."""
         if not self._img_label:
             return
         path = self._preview or self._file_path
@@ -584,10 +682,12 @@ class ItemCard(QFrame):
                     THUMB_MAX_H / orig.height(),
                 )
                 if scale < 1.0:
-                    reader.setScaledSize(QSize(
-                        int(orig.width()  * scale),
-                        int(orig.height() * scale),
-                    ))
+                    reader.setScaledSize(
+                        QSize(
+                            int(orig.width() * scale),
+                            int(orig.height() * scale),
+                        )
+                    )
 
             image = reader.read()
             if image.isNull():
@@ -606,6 +706,7 @@ class ItemCard(QFrame):
         if event.button() == Qt.MouseButton.LeftButton:
             from ui.image_viewer import ImageViewer
             from ui.window_utils import prepare_dialog_for_current_workspace
+
             viewer = ImageViewer(self._file_path, self)
             prepare_dialog_for_current_workspace(viewer)
             viewer.exec()
@@ -643,17 +744,23 @@ class ItemCard(QFrame):
     # ──────────────────────────────────────────────────────────
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
-            pos   = event.position().toPoint()
+            pos = event.position().toPoint()
             child = self.childAt(pos)
             logger.debug(
-                f"[ItemCard {self.item_id}] mousePressEvent pos={pos} child={child}"
+                "[ItemCard "
+                f"{self.item_id}"
+                "] mousePressEvent pos="
+                f"{pos}"
+                " child="
+                f"{child}"
             )
 
             if child == self._drag_handle:
                 self._is_dragging_handle = True
-                self._drag_start_pos     = pos
+                self._drag_start_pos = pos
                 event.accept()
-                # Key point: return here to prevent Dashboard from refreshing the card
+                # Key point: return here to prevent Dashboard from refreshing
+                # the card
                 # and breaking the Drag before it starts
                 return
 
@@ -665,7 +772,9 @@ class ItemCard(QFrame):
 
             # 3. Any other area (Multi-select)
             self._is_dragging_handle = False
-            self.sig_clicked.emit(self.item_id, QApplication.keyboardModifiers())
+            self.sig_clicked.emit(
+                self.item_id, QApplication.keyboardModifiers()
+            )
             super().mousePressEvent(event)
             return
 
@@ -678,9 +787,8 @@ class ItemCard(QFrame):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        if (
-            event.buttons() == Qt.MouseButton.LeftButton
-            and getattr(self, "_is_dragging_handle", False)
+        if event.buttons() == Qt.MouseButton.LeftButton and getattr(
+            self, "_is_dragging_handle", False
         ):
             dist = (
                 event.position().toPoint() - self._drag_start_pos
@@ -700,8 +808,10 @@ class ItemCard(QFrame):
         )
         drag.setMimeData(mime)
 
-        raw    = self.grab()
-        scaled = raw.scaledToWidth(220, Qt.TransformationMode.SmoothTransformation)
+        raw = self.grab()
+        scaled = raw.scaledToWidth(
+            220, Qt.TransformationMode.SmoothTransformation
+        )
 
         ghost = QPixmap(scaled.size())
         ghost.fill(Qt.GlobalColor.transparent)
@@ -786,5 +896,9 @@ class ItemCard(QFrame):
 
     def update_relative_time(self):
         """Refresh timestamp label to latest relative format."""
-        if hasattr(self, "_created_at_iso") and self._time_meta and self._created_at_iso:
+        if (
+            hasattr(self, "_created_at_iso")
+            and self._time_meta
+            and self._created_at_iso
+        ):
             self._time_meta.setText(_format_time(self._created_at_iso))

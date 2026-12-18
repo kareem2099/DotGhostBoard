@@ -14,7 +14,9 @@ from core import storage
 class SyncService:
     """Business logic and network orchestration for peer synchronization."""
 
-    def __init__(self, local_node_id: str = "", api_port: int = 9090, storage_mod=None):
+    def __init__(
+        self, local_node_id: str = "", api_port: int = 9090, storage_mod=None
+    ):
         self._local_node_id = local_node_id
         self._api_port = api_port
         self._storage = storage_mod or storage
@@ -23,12 +25,16 @@ class SyncService:
             self.configure(local_node_id, api_port)
 
     def configure(self, local_node_id: str, api_port: int = 9090) -> None:
-        """Update node configuration and initialize or re-initialize SyncEngine."""
+        """Update node configuration and initialize or re-initialize
+        SyncEngine."""
         self._local_node_id = local_node_id
         self._api_port = api_port
         if local_node_id:
             from core.sync_engine import SyncEngine
-            self._sync_engine = SyncEngine(local_node_id=local_node_id, api_port=api_port)
+
+            self._sync_engine = SyncEngine(
+                local_node_id=local_node_id, api_port=api_port
+            )
         else:
             self._sync_engine = None
 
@@ -55,7 +61,8 @@ class SyncService:
 
     def unpair_peer(self, node_id: str, notify: bool = True) -> bool:
         """
-        Unpair trusted peer. Optionally dispatches background notification to the peer.
+        Unpair trusted peer. Optionally dispatches background notification
+        to the peer.
         """
         peer_info = self.get_trusted_peer(node_id)
         if not peer_info:
@@ -67,7 +74,10 @@ class SyncService:
         return self.remove_trusted_peer(node_id)
 
     def _notify_peer_unpair_async(self, peer_info: dict) -> None:
-        """Send background HTTP notification to peer informing them of unpair."""
+        """
+        Send background HTTP notification to peer informing them of unpair.
+        """
+
         def _target():
             try:
                 import requests

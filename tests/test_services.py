@@ -1,7 +1,8 @@
 """
 tests/test_services.py
 ───────────────────────
-Tests for Core Services Layer (HistoryService, CollectionService, SecurityService, SyncService).
+Tests for Core Services Layer (HistoryService, CollectionService,
+SecurityService, SyncService).
 """
 
 import pytest
@@ -29,7 +30,9 @@ def services_env(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB_PATH", db_file)
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db_file)
 
     storage.init_db()
@@ -84,7 +87,8 @@ def test_history_service_queries_and_crud(services_env):
     service.update_sort_order(id1, 99)
     assert service.get_item(id1)["sort_order"] == 99
 
-    # Unpin before deleting (pinned items are protected from deletion in storage)
+    # Unpin before deleting (pinned items are protected from deletion in
+    # storage)
     unpins = service.toggle_pins([id1, id2])
     assert unpins[id1] is False
     assert unpins[id2] is False
@@ -238,7 +242,9 @@ def test_security_service_password_rotation_and_removal(services_env):
     assert service.encrypt_clip(clip_id) is True
 
     # 2. Add secret Vault entry
-    v_id = service.vault.add_secret("Production DB", "super_secret_db_pass", category="password")
+    v_id = service.vault.add_secret(
+        "Production DB", "super_secret_db_pass", category="password"
+    )
     assert v_id > 0
 
     # 3. Rotate password
@@ -258,7 +264,8 @@ def test_security_service_password_rotation_and_removal(services_env):
     vault_secret = service.vault.get_secret(v_id)
     assert vault_secret == "super_secret_db_pass"
 
-    # 4. Attempt remove master password while Vault has entries -> MUST FAIL safely
+    # 4. Attempt remove master password while Vault has entries -> MUST FAIL
+    # safely
     ok, count, msg = service.remove_master_password(pw2)
     assert ok is False
     assert count == 0
@@ -289,14 +296,18 @@ def test_security_service_password_rotation_and_removal(services_env):
 
 def test_sync_service_peers(services_env):
     storage = services_env["storage"]
-    sync_service = SyncService(local_node_id="node_123", api_port=9090, storage_mod=storage)
+    sync_service = SyncService(
+        local_node_id="node_123", api_port=9090, storage_mod=storage
+    )
 
     # Initial state
     assert sync_service.is_peer_trusted("peer_abc") is False
 
     # Add peer to storage with correct parameter order:
     # add_trusted_peer(node_id, device_name, shared_secret, ip)
-    storage.add_trusted_peer("peer_abc", "Test Laptop", "shared_sec", "http://192.168.1.50:9090")
+    storage.add_trusted_peer(
+        "peer_abc", "Test Laptop", "shared_sec", "http://192.168.1.50:9090"
+    )
     assert sync_service.is_peer_trusted("peer_abc") is True
 
     peer = sync_service.get_trusted_peer("peer_abc")
@@ -317,7 +328,8 @@ def test_sync_service_peers(services_env):
 
 
 def test_setup_master_password_rejects_existing_password(services_env):
-    """setup_master_password must raise RuntimeError if password is already configured."""
+    """setup_master_password must raise RuntimeError if password is already
+    configured."""
     crypto = services_env["crypto"]
     storage = services_env["storage"]
     service = SecurityService(crypto_mod=crypto, storage_mod=storage)
@@ -331,7 +343,8 @@ def test_setup_master_password_rejects_existing_password(services_env):
 
 
 def test_bulk_decrypt_failure_is_atomic(services_env):
-    """If any secret item fails decryption during bulk decrypt, NO items are mutated."""
+    """If any secret item fails decryption during bulk decrypt, NO items are
+    mutated."""
     storage = services_env["storage"]
     crypto = services_env["crypto"]
     key = crypto.derive_key("TestAtomicPassword")
@@ -347,10 +360,12 @@ def test_bulk_decrypt_failure_is_atomic(services_env):
 
     # Corrupt item 2's ciphertext directly in DB
     from core.storage.database import _db
+
     with _db() as conn:
         conn.execute(
-            "UPDATE clipboard_items SET content = 'corrupted_base64_payload' WHERE id = ?",
-            (id2,)
+            "UPDATE clipboard_items SET content = "
+            "'corrupted_base64_payload' WHERE id = ?",
+            (id2,),
         )
 
     # Attempt bulk decryption with the valid key

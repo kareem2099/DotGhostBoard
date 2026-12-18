@@ -71,7 +71,10 @@ class UpdaterDialog(QDialog):
         root.setContentsMargins(20, 20, 20, 20)
         root.setSpacing(14)
 
-        title = QLabel(f"🚀  New Update: {self.update_info['version']}")
+        version = self.update_info.get("version", "")
+        channel = (self.update_info.get("channel") or "stable").lower()
+        badge = f"  [{channel.upper()}]" if channel != "stable" else ""
+        title = QLabel(f"🚀  New Update: {version}{badge}")
         title.setObjectName("UpdaterTitle")
         root.addWidget(title)
 

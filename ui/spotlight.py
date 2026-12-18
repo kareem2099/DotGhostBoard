@@ -2,20 +2,32 @@
 ui/spotlight.py — Spotlight Quick Search Overlay for DotGhostBoard
 ===================================================================
 A frameless, floating quick-search dialog accessible anywhere via hotkey.
-Offers instant keyboard-driven search (Up/Down/Enter) and direct clipboard pasting.
+Offers instant keyboard-driven search (Up/Down/Enter) and direct clipboard
+pasting.
 """
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QLineEdit, QListWidget,
-    QListWidgetItem, QLabel, QHBoxLayout, QFrame,
-    QApplication, QGraphicsDropShadowEffect
+    QDialog,
+    QVBoxLayout,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QLabel,
+    QHBoxLayout,
+    QFrame,
+    QApplication,
+    QGraphicsDropShadowEffect,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QEvent, QTimer
 from PyQt6.QtGui import QColor, QKeyEvent
 
 from core import storage
 from core.config import APP_VERSION
-from core.constants import SPOTLIGHT_RESULT_LIMIT, SPOTLIGHT_DEBOUNCE_MS, SPOTLIGHT_PREVIEW_MAX_LEN
+from core.constants import (
+    SPOTLIGHT_RESULT_LIMIT,
+    SPOTLIGHT_DEBOUNCE_MS,
+    SPOTLIGHT_PREVIEW_MAX_LEN,
+)
 
 
 class SpotlightSearchDialog(QDialog):
@@ -25,14 +37,15 @@ class SpotlightSearchDialog(QDialog):
     - Up / Down / Enter keyboard navigation.
     - Emits sig_item_selected(item) when user picks an item to copy.
     """
+
     sig_item_selected = pyqtSignal(dict)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.Tool
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFixedWidth(640)
@@ -141,11 +154,12 @@ class SpotlightSearchDialog(QDialog):
         # ── Footer Legend ───────────────────────────────────────────────
         footer = QHBoxLayout()
         hint = QLabel(
-            f"⌨ <b>Enter</b> to copy &amp; paste  •  "
-            f"<b>Esc</b> to close  •  "
-            f"<b>Spotlight {APP_VERSION}</b>"
+            "⌨ <b>Enter</b> to copy &amp; paste  •  <b>Esc</b> to close  • "
+            f" <b>Spotlight {APP_VERSION}</b>"
         )
-        hint.setStyleSheet("color: #64748b; font-size: 11px; background: transparent;")
+        hint.setStyleSheet(
+            "color: #64748b; font-size: 11px; background: transparent;"
+        )
         footer.addWidget(hint)
         footer.addStretch()
         inner_layout.addLayout(footer)
@@ -155,7 +169,8 @@ class SpotlightSearchDialog(QDialog):
         if screen:
             geo = screen.availableGeometry()
             x = geo.x() + (geo.width() - self.width()) // 2
-            y = geo.y() + (geo.height() - self.height()) // 3  # upper 1/3 of screen
+            # upper 1/3 of screen
+            y = geo.y() + (geo.height() - self.height()) // 3
             self.move(x, y)
 
     def showEvent(self, event):
@@ -193,7 +208,11 @@ class SpotlightSearchDialog(QDialog):
                 icon = "🔒"
                 preview = "Secret Item (Encrypted)"
             else:
-                icon = "📝" if itype == "text" else ("📸" if itype == "image" else "🎬")
+                icon = (
+                    "📝"
+                    if itype == "text"
+                    else ("📸" if itype == "image" else "🎬")
+                )
                 preview = item.get("preview") or item.get("content") or ""
 
             preview = preview.replace("\n", " ").strip()

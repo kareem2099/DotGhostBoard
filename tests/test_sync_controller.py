@@ -43,7 +43,11 @@ def test_device_discovered_adds_to_list(qapp, fake_sync_service):
     discovered = []
     controller.peer_discovered.connect(discovered.append)
 
-    dev_data = {"device_name": "Ghost-Laptop", "ip": "192.168.1.50", "port": 9090}
+    dev_data = {
+        "device_name": "Ghost-Laptop",
+        "ip": "192.168.1.50",
+        "port": 9090,
+    }
     controller.add_or_update_device("node-123", dev_data)
 
     assert list_widget.count() == 1
@@ -63,7 +67,11 @@ def test_device_discovered_shows_trusted_icon(qapp, fake_sync_service):
         settings={"node_id": "test_node"},
     )
 
-    dev_data = {"device_name": "Trusted-PC", "ip": "192.168.1.60", "port": 9090}
+    dev_data = {
+        "device_name": "Trusted-PC",
+        "ip": "192.168.1.60",
+        "port": 9090,
+    }
     controller.add_or_update_device("node-trusted", dev_data)
 
     assert list_widget.count() == 1
@@ -128,7 +136,9 @@ def test_api_new_text_emits_signal_and_broadcasts(qapp, fake_sync_service):
         settings={"node_id": "node"},
     )
     received = []
-    controller.api_text_received.connect(lambda iid, text: received.append((iid, text)))
+    controller.api_text_received.connect(
+        lambda iid, text: received.append((iid, text))
+    )
 
     controller._on_api_new_text(42, "hello sync")
     assert received == [(42, "hello sync")]
@@ -143,8 +153,9 @@ def test_sync_received_emits_signal(qapp, fake_sync_service):
         settings={"node_id": "node"},
     )
     received = []
-    controller.sync_received_signal.connect(lambda iid, text: received.append((iid, text)))
+    controller.sync_received_signal.connect(
+        lambda iid, text: received.append((iid, text))
+    )
 
     controller._on_sync_received(99, "peer text")
     assert received == [(99, "peer text")]
-

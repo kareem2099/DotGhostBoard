@@ -1,18 +1,20 @@
 """
 tests/test_ipc_spotlight.py
 ───────────────────────────
-Tests for IPC message routing (show / spotlight / toggle), Eclipse lock security guard,
+Tests for IPC message routing (show / spotlight / toggle), Eclipse lock
+security guard,
 Spotlight overlay activation, and desktop shortcut configuration.
 """
 
 import os
-import sys
 import pytest
 from unittest.mock import MagicMock
 from PyQt6.QtWidgets import QApplication
 
 # Ensure headless/CI environments default to offscreen platform
-if "QT_QPA_PLATFORM" not in os.environ and ("DISPLAY" not in os.environ or os.environ.get("CI")):
+if "QT_QPA_PLATFORM" not in os.environ and (
+    "DISPLAY" not in os.environ or os.environ.get("CI")
+):
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from core import storage
@@ -38,15 +40,27 @@ def clean_db(tmp_path):
 
 @pytest.fixture
 def mock_dash_background(monkeypatch):
-    monkeypatch.setattr("ui.dashboard.Dashboard._start_watcher", lambda self: None)
-    monkeypatch.setattr("ui.dashboard.Dashboard._start_api_server", lambda self: None)
-    monkeypatch.setattr("ui.dashboard.Dashboard._start_discovery", lambda self: None)
-    monkeypatch.setattr("ui.dashboard.Dashboard._init_sync_engine", lambda self: None)
-    monkeypatch.setattr("ui.dashboard.Dashboard.check_for_updates", lambda self: None)
-    monkeypatch.setattr("ui.dashboard.Dashboard._setup_tray", lambda self: None)
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard._start_watcher", lambda self: None
+    )
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard._start_api_server", lambda self: None
+    )
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard._start_discovery", lambda self: None
+    )
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard._init_sync_engine", lambda self: None
+    )
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard.check_for_updates", lambda self: None
+    )
+    monkeypatch.setattr(
+        "ui.dashboard.Dashboard._setup_tray", lambda self: None
+    )
 
 
-from PyQt6.QtCore import QCoreApplication, QEvent
+from PyQt6.QtCore import QCoreApplication, QEvent  # noqa: E402
 
 
 def _cleanup_widget(app, widget):
@@ -59,7 +73,7 @@ def _cleanup_widget(app, widget):
 
 def test_spotlight_dialog_toggle(app, clean_db, mock_dash_background):
     """Verify that calling show_spotlight toggles dialog visibility."""
-    dash = Dashboard(startup_locked=False, active_key=b"1"*32)
+    dash = Dashboard(startup_locked=False, active_key=b"1" * 32)
     assert hasattr(dash, "spotlight_dialog")
     assert not dash.spotlight_dialog.isVisible()
 
@@ -102,9 +116,7 @@ def test_spotlight_requires_unlock_when_locked(
 
     dash.show_spotlight()
 
-    mock_lock.assert_called_once_with(
-        show_dashboard=False
-    )
+    mock_lock.assert_called_once_with(show_dashboard=False)
     assert not dash.spotlight_dialog.isVisible()
     assert not dash.isVisible()
 
@@ -114,9 +126,7 @@ def test_spotlight_requires_unlock_when_locked(
 
     dash.show_spotlight()
 
-    mock_lock.assert_called_once_with(
-        show_dashboard=False
-    )
+    mock_lock.assert_called_once_with(show_dashboard=False)
     assert dash.spotlight_dialog.isVisible()
 
     # Critical behavior:
@@ -127,9 +137,11 @@ def test_spotlight_requires_unlock_when_locked(
     _cleanup_widget(app, dash)
 
 
-def test_dashboard_toggle_visibility(app, clean_db, mock_dash_background, monkeypatch):
+def test_dashboard_toggle_visibility(
+    app, clean_db, mock_dash_background, monkeypatch
+):
     """Verify toggle_visibility toggles between visible and hidden."""
-    dash = Dashboard(startup_locked=False, active_key=b"1"*32)
+    dash = Dashboard(startup_locked=False, active_key=b"1" * 32)
     dash.hide()
     assert not dash.isVisible()
 
@@ -142,9 +154,11 @@ def test_dashboard_toggle_visibility(app, clean_db, mock_dash_background, monkey
     _cleanup_widget(app, dash)
 
 
-def test_no_ctrl_shift_f_shortcut_collision(app, clean_db, mock_dash_background):
+def test_no_ctrl_shift_f_shortcut_collision(
+    app, clean_db, mock_dash_background
+):
     """Verify Ctrl+Shift+F is no longer bound to any in-window shortcut."""
-    dash = Dashboard(startup_locked=False, active_key=b"1"*32)
+    dash = Dashboard(startup_locked=False, active_key=b"1" * 32)
     assert not hasattr(dash, "spotlight_shortcut")
     # In-window shortcut should be Ctrl+F to focus search box
     assert hasattr(dash, "find_shortcut")
@@ -152,7 +166,8 @@ def test_no_ctrl_shift_f_shortcut_collision(app, clean_db, mock_dash_background)
 
 
 def test_ipc_message_routing():
-    """Verify IPC connection message parsing handles 'show', 'spotlight', and 'toggle'."""
+    """Verify IPC connection message parsing handles 'show', 'spotlight', and
+    'toggle'."""
     mock_window = MagicMock()
 
     def handle_message(msg: str):
@@ -183,7 +198,8 @@ def test_ipc_message_routing():
 
 
 def test_parse_gsettings_bindings():
-    """Verify _parse_gsettings_bindings correctly handles various gsettings outputs."""
+    """Verify _parse_gsettings_bindings correctly handles various gsettings
+    outputs."""
     # Standard array
     raw = "['/custom/0/', '/custom/1/']"
     assert _parse_gsettings_bindings(raw) == ["/custom/0/", "/custom/1/"]
@@ -212,7 +228,9 @@ def test_detect_desktop(monkeypatch):
 
 
 def test_setup_shortcuts_unknown_desktop(monkeypatch):
-    """Verify setup_shortcuts returns explicit failure when desktop is unknown."""
+    """
+    Verify setup_shortcuts returns explicit failure when desktop is unknown.
+    """
     from core.shortcuts import setup_shortcuts
 
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
@@ -223,7 +241,8 @@ def test_setup_shortcuts_unknown_desktop(monkeypatch):
 
 
 def test_launch_command_appimage_and_spaces(monkeypatch, tmp_path):
-    """Verify _get_launch_command prioritizes APPIMAGE and quotes paths with spaces."""
+    """Verify _get_launch_command prioritizes APPIMAGE and quotes paths with
+    spaces."""
     from core.shortcuts import _get_launch_command, _get_exec_commands
 
     fake_appimage = tmp_path / "My App Images" / "DotGhostBoard.AppImage"
@@ -243,7 +262,8 @@ def test_launch_command_appimage_and_spaces(monkeypatch, tmp_path):
 
 
 def test_dotghost_cli_send_ipc_when_offline(tmp_path, monkeypatch, capsys):
-    """Verify dotghost CLI send_ipc handles offline and stale socket gracefully."""
+    """Verify dotghost CLI send_ipc handles offline and stale socket
+    gracefully."""
     from pathlib import Path
     import shutil
     from cli.dotghost import send_ipc
@@ -261,7 +281,9 @@ def test_dotghost_cli_send_ipc_when_offline(tmp_path, monkeypatch, capsys):
         assert "DotGhostBoard is not running" in captured.err
 
         # When socket file exists but nobody is listening (stale socket)
-        import hashlib, os
+        import hashlib
+        import os
+
         profile = str(tmp_path / "p")
         p_hash = hashlib.sha256(profile.encode("utf-8")).hexdigest()[:12]
         uid = os.getuid() if hasattr(os, "getuid") else 0
@@ -277,4 +299,3 @@ def test_dotghost_cli_send_ipc_when_offline(tmp_path, monkeypatch, capsys):
         assert not stale_sock.exists()
     finally:
         shutil.rmtree(fake_runtime, ignore_errors=True)
-

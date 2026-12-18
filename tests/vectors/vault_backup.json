@@ -1,0 +1,184 @@
+{
+  "format": 1,
+  "valid": [
+    {
+      "name": "v2",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "items": [
+        {
+          "title": "Example API token",
+          "category": "api_key",
+          "secret": "example-not-a-real-secret",
+          "history": [
+            "example-old-1",
+            "example-old-2"
+          ],
+          "expires_at": "2030-01-02T03:04:05+00:00"
+        },
+        {
+          "title": "حساب تجريبي",
+          "category": "generic",
+          "secret": "سر تجريبي 👻",
+          "history": [],
+          "expires_at": null
+        }
+      ]
+    },
+    {
+      "name": "v1_legacy_pbkdf2",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgEAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vVZn9YDG5JAX73IPcz/S5wGQJ/URY/Einz/YU7Z89+kN/AAvvgmphSJHN2Os44On/Q38jSr+89FMxi4tlDwTfaiv+OsqZo6Mnyrk+RNs1epjQLFuKl9I2/tvhE2LlcQA/HCvWzCEuUfjrQyde9IswRSyq3pExkOXaikIhuxdB5cipnFDtbu2a4lcvCQbngzzd1dJDQmzOtSk7fQxmc7cuh13eYOq8c4pfEpur2pwItxxK2Zb0aHMfiWeOwy2UB68TXHIv726+FNdwRq04rEkh964jLdR3ijQL6ZZO05xP/gZsx2Z0ASL2iC5OVR89Q1jaHAvLkcBpBaRkr6f0fJ2OGp/kR1BCQYeDzmq6bAGjOdK1sFgToFjprrcB3g0IfSaxNokcuoTffNwoHJjV9Dr7eh+cUsZxtPE0Rud+icWiu/D3H9dxeuds+Jdz+gd/PemvqaO2ho9HFu2wcjPoNWTRlEMDXql9m0i3ESanF6JzE+npr+fd/maDyRBCJuJJVQeNCHJMCo8wmTB8b+IWRkm965cNN3E/ZJLN+LR0S7wViSBLF/ivfX6GYefTYXNq21wg6EzfE2JikXm6nRugJr6u",
+      "items": [
+        {
+          "title": "Example API token",
+          "category": "api_key",
+          "secret": "example-not-a-real-secret",
+          "history": [
+            "example-old-1",
+            "example-old-2"
+          ],
+          "expires_at": "2030-01-02T03:04:05+00:00"
+        },
+        {
+          "title": "حساب تجريبي",
+          "category": "generic",
+          "secret": "سر تجريبي 👻",
+          "history": [],
+          "expires_at": null
+        }
+      ]
+    },
+    {
+      "name": "v1_strips_passphrase",
+      "passphrase": "  correct-horse-battery-staple\n",
+      "package": "REdCVgEAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vVZn9YDG5JAX73IPcz/S5wGQJ/URY/Einz/YU7Z89+kN/AAvvgmphSJHN2Os44On/Q38jSr+89FMxi4tlDwTfaiv+OsqZo6Mnyrk+RNs1epjQLFuKl9I2/tvhE2LlcQA/HCvWzCEuUfjrQyde9IswRSyq3pExkOXaikIhuxdB5cipnFDtbu2a4lcvCQbngzzd1dJDQmzOtSk7fQxmc7cuh13eYOq8c4pfEpur2pwItxxK2Zb0aHMfiWeOwy2UB68TXHIv726+FNdwRq04rEkh964jLdR3ijQL6ZZO05xP/gZsx2Z0ASL2iC5OVR89Q1jaHAvLkcBpBaRkr6f0fJ2OGp/kR1BCQYeDzmq6bAGjOdK1sFgToFjprrcB3g0IfSaxNokcuoTffNwoHJjV9Dr7eh+cUsZxtPE0Rud+icWiu/D3H9dxeuds+Jdz+gd/PemvqaO2ho9HFu2wcjPoNWTRlEMDXql9m0i3ESanF6JzE+npr+fd/maDyRBCJuJJVQeNCHJMCo8wmTB8b+IWRkm965cNN3E/ZJLN+LR0S7wViSBLF/ivfX6GYefTYXNq21wg6EzfE2JikXm6nRugJr6u",
+      "items": [
+        {
+          "title": "Example API token",
+          "category": "api_key",
+          "secret": "example-not-a-real-secret",
+          "history": [
+            "example-old-1",
+            "example-old-2"
+          ],
+          "expires_at": "2030-01-02T03:04:05+00:00"
+        },
+        {
+          "title": "حساب تجريبي",
+          "category": "generic",
+          "secret": "سر تجريبي 👻",
+          "history": [],
+          "expires_at": null
+        }
+      ]
+    },
+    {
+      "name": "v2_missing_fields_use_defaults",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWr1PQvrIO9hecMNteUH9alZX5nkF0TLT06IKQeeb",
+      "items": [
+        {
+          "title": "",
+          "category": "generic",
+          "secret": "",
+          "history": [],
+          "expires_at": null
+        }
+      ]
+    },
+    {
+      "name": "v2_passphrase_needs_nfd",
+      "passphrase": "كلمة مرور آمنة جدا",
+      "exact_passphrase": "كلمة مرور آمنة جدا",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vUHGxqQ2tuadcPqs/mxOgLy53ZmmJ0olIlpNtX04bIeV+i1PQqYmYg5kXP5jpnjPrqWK5qTSZ+0AOSXSep2ke8IAN5AQQAowYELXOjPfO+QptL/ksPIUFcp5KkoiCIoeaf5+Vb4XiMdxWkG6EQ1s3QHfQeytpm+D/Q4eEiSAoIoFwQpLLjXKIJa/4GzIQnMQA+M2yyHQsDZXnsKwzPg+dkFvb+tnbcpHwGOIzIiZbmemGGQySvzB8ur5qzJQEM7wtZIDJMl6l+U8ivnFqHcLTHE7lH6ZdQ12amnUwRaQPORBqgKTZB9S3GrPU4dsi0V8WsT8/P4tcG61eRv2VNIug3P0O0SOTdc7rJrnBtBdFHLspv6QONHR0Pp3CiIeBSVD2L75rJu8MFcFWgclmdld/+0F9996sI000LDclspdFxCAQU6zjMYuMqfLqL7x8mSad+xAOTBBOKdECbgzL2FWT4RrmKYcYm8rGRsojV6bUed7IeMYNEPg9GoyvBB8XgZf82pRylAHvmid0e+JhHnThsIwTR2LiyQcQ7CTTBEP9xzfQD4/7+EVQS2r0IcnkUxslYYjhch11vq10BIwF2cRU",
+      "items": [
+        {
+          "title": "Example API token",
+          "category": "api_key",
+          "secret": "example-not-a-real-secret",
+          "history": [
+            "example-old-1",
+            "example-old-2"
+          ],
+          "expires_at": "2030-01-02T03:04:05+00:00"
+        },
+        {
+          "title": "حساب تجريبي",
+          "category": "generic",
+          "secret": "سر تجريبي 👻",
+          "history": [],
+          "expires_at": null
+        }
+      ]
+    }
+  ],
+  "invalid": [
+    {
+      "name": "wrong_passphrase",
+      "passphrase": "wrong-passphrase-value",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "auth_failed"
+    },
+    {
+      "name": "v2_passphrase_is_not_stripped",
+      "passphrase": " correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "auth_failed"
+    },
+    {
+      "name": "tampered_ciphertext",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhE",
+      "error": "auth_failed"
+    },
+    {
+      "name": "tampered_salt",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIBAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "auth_failed"
+    },
+    {
+      "name": "tampered_nonce",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZWVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "auth_failed"
+    },
+    {
+      "name": "bad_magic",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "RUdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "bad_magic"
+    },
+    {
+      "name": "unsupported_version",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgMAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thlLPSRHJ/UdTaKNK1L2YIhF",
+      "error": "unsupported_version"
+    },
+    {
+      "name": "truncated",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQ",
+      "error": "truncated"
+    },
+    {
+      "name": "invalid_json",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vUzFOKhrgQo+7gioCEwGXL5CsDd2iGJql",
+      "error": "invalid_payload"
+    },
+    {
+      "name": "payload_version_mismatch",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PZfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2txH2gWBmtGonUFDVHEAyyClPFfWG1vm0qCX2233XPsFoCsseW+dlerIvH/FvMW2YxAwbMrPS07cmrnVe8FNiBa7yWX4xWxW7IacmFeTmKHy+7wj7cZ9YSE71RatlXtBiRH+HyhD8HvhEz1aQceXLx6CF/nybtkkFfLwx8Gpvsq9v38pwl0UYoMjYbiaec/LNcVOBajZZ7ZJCvS6FcUmPCgs1gwY1Ps2gCg0lbog6YPJPQs7KoRapRJ7yp01J5gAkEUAxCds3F4uFKNP5BqR1SDrTbQSSDSX9EQ/IH4bdIEEIJjKD7HRQO6M7ib7q1UO21LQ02pwuqOOgyFAlFkGfIOVU/g3nfNmhBOiwbnVfAMoAYsqTa7gavvOvH8KaO/O5H4p4knEQqmBKgfsK/i87thn2CatqN8jCLFPGV+Ntq2H0",
+      "error": "invalid_payload"
+    },
+    {
+      "name": "invalid_item_type",
+      "passphrase": "correct-horse-battery-staple",
+      "package": "REdCVgIAAQIDBAUGBwgJCgsMDQ4PZGVmZ2hpamtsbW5vRnxMbwLgRI7/d2o3PpfQWrVLV7WBOcA6RMxXTFN6AzwOrlnsR78oyHbTEW+QAwRZjzfOv4cvVH8oiaFf6riBP8COuSfJv+Ez9hs/f4vNhSDRzbkCIUeYuYxInFAkOt7zqOjFcoyAygnVZGNxRdt35n0c9qbD+Mo9LnQaHba2twTOpHyFD+jAg/2MMlU0Vabq9lCl",
+      "error": "invalid_payload"
+    }
+  ]
+}

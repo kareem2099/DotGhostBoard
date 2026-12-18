@@ -1,6 +1,8 @@
 PyQt6
-Pillow
+Pillow>=11.3
+pillow-heif>=1.0
 cryptography>=44
 packaging
 zeroconf
 requests
+qrcode>=8.2

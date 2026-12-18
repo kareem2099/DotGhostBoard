@@ -39,7 +39,9 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
 
     def _vault_match(text: str) -> bool | None:
         try:
-            return dashboard.security_service.vault.match_clipboard_secret(text)
+            return dashboard.security_service.vault.match_clipboard_secret(
+                text
+            )
         except Exception:
             logger.warning("Vault recognition unavailable")
             return None
@@ -48,14 +50,21 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         text = event.content if hasattr(event, "content") else str(event)
         remove_vault_history(dashboard, text)
         kept_hashes.discard(hashlib.sha256(text.encode("utf-8")).hexdigest())
-        # Only dismiss the matching pending prompt; leave unrelated work intact.
-        if active_toast[0] and getattr(active_toast[0], "_candidate_text", "") == text:
+        # Only dismiss the matching pending prompt; leave unrelated work
+        # intact.
+        if (
+            active_toast[0]
+            and getattr(active_toast[0], "_candidate_text", "") == text
+        ):
             _scrub_candidate()
-        dashboard.statusBar().showMessage("🛡️ Already in Vault — excluded from clipboard history")
+        dashboard.statusBar().showMessage(
+            "🛡️ Already in Vault — excluded from clipboard history"
+        )
 
     def _on_vault_check_required(event):
         dashboard.statusBar().showMessage(
-            "🔒 Unlock the Vault to check clipboard text. Nothing was added to history."
+            "🔒 Unlock the Vault to check clipboard text. Nothing was "
+            "added to history."
         )
 
         def open_vault():
@@ -69,9 +78,13 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         if tray:
             tray.show_message(
                 "DotGhostBoard — Vault check required",
-                "Unlock the Vault to check clipboard text before it can enter history.",
-                category="security", action_label="Unlock Vault", action_callback=open_vault,
-                dedupe_key="vault_check_required", cooldown=30,
+                "Unlock the Vault to check clipboard text before it can "
+                "enter history.",
+                category="security",
+                action_label="Unlock Vault",
+                action_callback=open_vault,
+                dedupe_key="vault_check_required",
+                cooldown=30,
             )
 
     def _review_notification():
@@ -109,7 +122,9 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
 
     def _show_already_saved(where_saved: str) -> None:
         _scrub_candidate()
-        toast = SecretDetectedToast("", parent=dashboard, already_saved=where_saved)
+        toast = SecretDetectedToast(
+            "", parent=dashboard, already_saved=where_saved
+        )
         active_toast[0] = toast
         toast.sig_dismissed.connect(_scrub_candidate)
 
@@ -124,16 +139,29 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
             if tray_mgr and hasattr(tray_mgr, "show_message"):
                 tray_mgr.show_message(
                     "DotGhostBoard — Already Secured 🛡️",
-                    "This secret is already protected. Open the app to review.",
+                    "This secret is already protected. Open the app to "
+                    "review.",
                     timeout=4000,
                     category="security",
                     dedupe_key="already_secured",
                     cooldown=30,
                 )
-        dashboard.statusBar().showMessage(f"🛡️ Secret already protected in {where_saved}")
+        dashboard.statusBar().showMessage(
+            f"🛡️ Secret already protected in {where_saved}"
+        )
+
+    def _present_saved_item(item_id: int) -> None:
+        hc = getattr(dashboard, "history_controller", None)
+        if not hc:
+            return
+        item = storage.get_item_by_id(item_id)
+        if item:
+            hc.add_card(item, at_top=True)
+            hc.refresh_stats()
 
     def _auto_save_eclipse_fallback(cand: str):
-        """Fallback: encrypt into history as an Eclipse card so data is never lost."""
+        """Fallback: encrypt into history as an Eclipse card so data is never
+        lost."""
         if not cand:
             return
         known = _vault_match(cand)
@@ -149,12 +177,14 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         sec_ctrl = getattr(dashboard, "security_controller", None)
         if sec_ctrl and not sec_ctrl.is_locked and sec_ctrl.active_key:
             from core.crypto import encrypt
+
             ct = encrypt(cand, sec_ctrl.active_key)
-            storage.add_encrypted_item(ct)
+            item_id = storage.add_encrypted_item(ct)
             handled[cand_h] = "history (encrypted)"
-            if hasattr(dashboard, "history_controller"):
-                dashboard.history_controller.reload()
-            dashboard.statusBar().showMessage("Candidate auto-locked to history with Eclipse 🔒")
+            _present_saved_item(item_id)
+            dashboard.statusBar().showMessage(
+                "Candidate auto-locked to history with Eclipse 🔒"
+            )
             if not dashboard.isVisible():
                 tray_mgr = getattr(dashboard, "tray_manager", None)
                 if tray_mgr and hasattr(tray_mgr, "show_message"):
@@ -167,11 +197,15 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
                         cooldown=10,
                     )
         else:
-            dashboard.statusBar().showMessage("Session locked — secret candidate discarded for security")
+            dashboard.statusBar().showMessage(
+                "Session locked — secret candidate discarded for security"
+            )
 
     def _on_secret_candidate(event) -> None:
         """Handle incoming secret candidate from watcher pipeline."""
-        cand_text = str(event.content) if hasattr(event, "content") else str(event)
+        cand_text = (
+            str(event.content) if hasattr(event, "content") else str(event)
+        )
         if not cand_text:
             return
 
@@ -187,38 +221,47 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         if not dashboard._settings.get("detect_passwords", True):
             return
 
-        # ── No master password configured: save as plain text so nothing is lost ──
+        # ── No master password configured: save as plain text so nothing is
+        # lost ──
         if not dashboard.security_service.has_master_password():
-            storage.add_item("text", cand_text)
-            if hasattr(dashboard, "history_controller"):
-                dashboard.history_controller.reload()
+            item_id = storage.add_item("text", cand_text)
+            _present_saved_item(item_id)
             return
 
         if dashboard._is_locked():
             # No session key is retained during lock, so neither show a secret
-            # prompt nor fall back to plaintext. Known values were checked above.
+            # prompt nor fall back to plaintext. Known values were checked
+            # above.
             dashboard.statusBar().showMessage(
-                "🔒 Possible secret excluded while locked. Unlock and copy again to review."
+                "🔒 Possible secret excluded while locked. Unlock and copy "
+                "again to review."
             )
             tray = getattr(dashboard, "tray_manager", None)
             if tray:
                 tray.show_message(
                     "DotGhostBoard — Possible secret excluded",
-                    "Unlock and copy again to review. Ordinary clipboard capture is still active.",
-                    category="security", dedupe_key="locked_secret_excluded", cooldown=30,
+                    "Unlock and copy again to review. Ordinary clipboard "
+                    "capture is still active.",
+                    category="security",
+                    dedupe_key="locked_secret_excluded",
+                    cooldown=30,
                 )
             return
 
-        # Consecutive duplicate copy while toast is active: do not duplicate toast or fallback
-        if active_toast[0] and getattr(active_toast[0], "_candidate_text", "") == cand_text:
+        # Consecutive duplicate copy while toast is active: do not duplicate
+        # toast or fallback
+        if (
+            active_toast[0]
+            and getattr(active_toast[0], "_candidate_text", "") == cand_text
+        ):
             return
 
         cand_hash = hashlib.sha256(cand_text.encode("utf-8")).hexdigest()
-        # If user already chose to keep this false positive during this session, pass through
+        # If user already chose to keep this false positive during this
+        # session, pass through
         if cand_hash in kept_hashes:
-            storage.add_item("text", cand_text)
-            if hasattr(dashboard, "history_controller"):
-                dashboard.history_controller.reload()
+            item_id = storage.add_item("text", cand_text)
+            _present_saved_item(item_id)
             return
 
         where = handled.get(cand_hash)
@@ -226,8 +269,11 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
             _show_already_saved(where)
             return
 
-        # If previous toast is still active, safely save it via Eclipse before replacing
-        if active_toast[0] and getattr(active_toast[0], "_candidate_text", None):
+        # If previous toast is still active, safely save it via Eclipse before
+        # replacing
+        if active_toast[0] and getattr(
+            active_toast[0], "_candidate_text", None
+        ):
             _auto_save_eclipse_fallback(active_toast[0]._candidate_text)
         _scrub_candidate()
 
@@ -261,9 +307,8 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
                 return
             kept_hashes.add(cand_hash)
             _scrub_candidate()
-            storage.add_item("text", cand)
-            if hasattr(dashboard, "history_controller"):
-                dashboard.history_controller.reload()
+            item_id = storage.add_item("text", cand)
+            _present_saved_item(item_id)
             dashboard.statusBar().showMessage("Saved to clipboard history ✓")
 
         def _on_toast_timeout(cand: str):
@@ -283,7 +328,8 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         t.start()
         abs_timer[0] = t
 
-        # Bottom-right placement so it never overlaps PinSuggestionToast (bottom-left)
+        # Bottom-right placement so it never overlaps PinSuggestionToast
+        # (bottom-left)
         toast.adjustSize()
         x_pos = max(20, dashboard.width() - toast.width() - 20)
         y_pos = max(20, dashboard.height() - toast.height() - 30)
@@ -296,7 +342,8 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
             if tray_mgr and hasattr(tray_mgr, "show_message"):
                 tray_mgr.show_message(
                     "DotGhostBoard — Secret Intercepted 🛡️",
-                    "A password or credential was protected from public history. Open to review.",
+                    "A password or credential was protected from public "
+                    "history. Open to review.",
                     timeout=5000,
                     category="security",
                     action_label="Review alert",
@@ -304,7 +351,9 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
                     dedupe_key="secret_intercepted",
                     cooldown=5,
                 )
-        dashboard.statusBar().showMessage("🛡️ Secret / Password detected — not saved to public board")
+        dashboard.statusBar().showMessage(
+            "🛡️ Secret / Password detected — not saved to public board"
+        )
 
     def _guess_category(text: str) -> str:
         match = detector.analyze(text)
@@ -320,22 +369,30 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         return "generic"
 
     def _on_send_to_vault(item_id: int) -> None:
-        """Migrate a card item directly into The Vault with physical erasure."""
+        """
+        Migrate a card item directly into The Vault with physical erasure.
+        """
         if not dashboard.security_service.has_master_password():
-            dashboard.statusBar().showMessage("⚠ Please set up a Master Password first to use The Vault.")
+            dashboard.statusBar().showMessage(
+                "⚠ Please set up a Master Password first to use The Vault."
+            )
             return
 
         item = storage.get_item_by_id(item_id)
         if not item:
             return
         if item.get("type") != "text":
-            dashboard.statusBar().showMessage("⚠ Only text items can be moved to The Vault.")
+            dashboard.statusBar().showMessage(
+                "⚠ Only text items can be moved to The Vault."
+            )
             return
 
         # Resolve Eclipse ciphertext if item was marked as secret
         if item.get("is_secret", 0):
             if hasattr(dashboard, "security_controller"):
-                plaintext = dashboard.security_controller.reveal_secret(item_id)
+                plaintext = dashboard.security_controller.reveal_secret(
+                    item_id
+                )
                 if plaintext is None:
                     return
             else:
@@ -354,12 +411,18 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
 
         if added_id is not None:
             # Physical SQLite erasure from public history
-            dashboard.history_controller.on_delete(item_id, secure=True, force=True)
-            dashboard.statusBar().showMessage("🛡️ Secret moved to Vault & removed from public history ✓")
+            dashboard.history_controller.on_delete(
+                item_id, secure=True, force=True
+            )
+            dashboard.statusBar().showMessage(
+                "🛡️ Secret moved to Vault & removed from public history ✓"
+            )
 
     # Wire to history controller
     if hasattr(dashboard, "history_controller"):
-        dashboard.history_controller.send_to_vault_requested.connect(_on_send_to_vault)
+        dashboard.history_controller.send_to_vault_requested.connect(
+            _on_send_to_vault
+        )
 
     # Dynamic pipeline detector: evaluated at runtime per event
     def _is_detection_enabled() -> bool:
@@ -373,9 +436,13 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         dashboard.watcher.pipeline.set_secret_detector(
             lambda ev: _is_detection_enabled() and detector.is_secret(ev)
         )
-        dashboard.watcher.secret_candidate_detected.connect(_on_secret_candidate)
+        dashboard.watcher.secret_candidate_detected.connect(
+            _on_secret_candidate
+        )
         dashboard.watcher.known_secret_detected.connect(_on_known_secret)
-        dashboard.watcher.vault_check_required.connect(_on_vault_check_required)
+        dashboard.watcher.vault_check_required.connect(
+            _on_vault_check_required
+        )
 
     def _on_vault_ready():
         remove_vault_history(dashboard)
@@ -383,6 +450,9 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         if toast and getattr(toast, "_candidate_text", ""):
             if _vault_match(toast._candidate_text) is True:
                 _on_known_secret(toast._candidate_text)
+        capture = getattr(dashboard, "capture_controller", None)
+        if capture:
+            capture.replay_pending()
         watcher = getattr(dashboard, "watcher", None)
         if watcher:
             watcher.recheck_clipboard()
@@ -392,6 +462,7 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
 
     # Scrub candidate on session lock
     if hasattr(dashboard, "security_controller"):
+
         def _on_lock_changed(locked: bool):
             if locked:
                 _scrub_candidate()
@@ -399,7 +470,9 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
             else:
                 _on_vault_ready()
 
-        dashboard.security_controller.lock_state_changed.connect(_on_lock_changed)
+        dashboard.security_controller.lock_state_changed.connect(
+            _on_lock_changed
+        )
 
     # Expose helper on dashboard
     dashboard._scrub_secret_candidate = _scrub_candidate

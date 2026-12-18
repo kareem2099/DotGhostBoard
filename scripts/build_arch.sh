@@ -68,7 +68,7 @@ fi
 
 # Generate Arch .PKGINFO metadata
 BUILDDATE=$(date -u +%s)
-ARCH_PKGVER="${VERSION//-/.}"
+ARCH_PKGVER="$(format_arch_pkgver "$VERSION")"
 cat > "$PKG_DIR/.PKGINFO" << EOF
 pkgname = ${APP_NAME}
 pkgver = ${ARCH_PKGVER}-${REL}
@@ -89,7 +89,7 @@ EOF
 cat > "$PKG_DIR/.BUILDINFO" << EOF
 format = 2
 pkgname = ${APP_NAME}
-pkgver = ${VERSION}-${REL}
+pkgver = ${ARCH_PKGVER}-${REL}
 pkgarch = ${ARCH}
 pkgbuild_sha256sum = 0000000000000000000000000000000000000000000000000000000000000000
 packager = FreeRave <kareem209907@gmail.com>
@@ -114,20 +114,21 @@ EOF
 cat > PKGBUILD << EOF
 # Maintainer: FreeRave <kareem209907@gmail.com>
 pkgname=${APP_NAME}
-pkgver=${VERSION}
+pkgver=${ARCH_PKGVER}
+_upstream_ver=${VERSION}
 pkgrel=${REL}
 pkgdesc="Advanced encrypted clipboard manager for Linux — DotSuite"
 arch=('x86_64')
 url="https://github.com/kareem2099/DotGhostBoard"
 license=('Apache-2.0')
 depends=('python' 'libxkbcommon' 'libglvnd' 'hicolor-icon-theme')
-source=("https://github.com/kareem2099/DotGhostBoard/releases/download/v\${pkgver}/dotghostboard_\${pkgver}_amd64.tar.gz")
+source=("https://github.com/kareem2099/DotGhostBoard/releases/download/v\${_upstream_ver}/dotghostboard_\${_upstream_ver}_amd64.tar.gz")
 sha256sums=('SKIP')
 
 package() {
     mkdir -p "\${pkgdir}/opt/dotghostboard"
     mkdir -p "\${pkgdir}/usr/bin"
-    cp -r "\${srcdir}/dotghostboard-\${pkgver}-portable/"* "\${pkgdir}/opt/dotghostboard/"
+    cp -r "\${srcdir}/dotghostboard-\${_upstream_ver}-portable/"* "\${pkgdir}/opt/dotghostboard/"
     ln -s /opt/dotghostboard/dotghostboard.sh "\${pkgdir}/usr/bin/dotghostboard"
 }
 EOF

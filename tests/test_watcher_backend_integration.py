@@ -55,6 +55,7 @@ def isolated_storage(tmp_path, monkeypatch):
 class TestWatcherBackendIntegration:
     def test_recheck_only_retries_unverified_clipboard(self, isolated_storage):
         from unittest.mock import MagicMock
+
         backend = MagicMock()
         watcher = ClipboardWatcher(backend=backend)
         watcher.recheck_clipboard()
@@ -97,7 +98,9 @@ class TestWatcherBackendIntegration:
         assert b1.stopped is True
         assert b2.started is True
 
-    def test_watcher_mark_self_paste_and_paste_item_delegate(self, isolated_storage):
+    def test_watcher_mark_self_paste_and_paste_item_delegate(
+        self, isolated_storage
+    ):
         backend = MockClipboardBackend()
         watcher = ClipboardWatcher(backend=backend)
 
@@ -107,16 +110,22 @@ class TestWatcherBackendIntegration:
         watcher.paste_item_to_clipboard({"type": "text", "content": "Hello"})
         assert backend.pasted_items == [{"type": "text", "content": "Hello"}]
 
-    def test_backend_event_flows_through_pipeline_and_storage(self, isolated_storage):
+    def test_backend_event_flows_through_pipeline_and_storage(
+        self, isolated_storage
+    ):
         backend = MockClipboardBackend()
         pipeline = ClipboardPipeline()
         watcher = ClipboardWatcher(backend=backend, pipeline=pipeline)
 
         captured = []
-        watcher.new_text_captured.connect(lambda item_id, text: captured.append((item_id, text)))
+        watcher.new_text_captured.connect(
+            lambda item_id, text: captured.append((item_id, text))
+        )
 
         # Simulate backend capturing text
-        event = ClipboardEvent(content_type="text", content="First integration capture")
+        event = ClipboardEvent(
+            content_type="text", content="First integration capture"
+        )
         backend.emit_event(event)
 
         assert len(captured) == 1
@@ -135,11 +144,15 @@ class TestWatcherBackendIntegration:
         watcher = ClipboardWatcher(backend=backend, pipeline=pipeline)
 
         captured = []
-        watcher.new_text_captured.connect(lambda item_id, text: captured.append((item_id, text)))
+        watcher.new_text_captured.connect(
+            lambda item_id, text: captured.append((item_id, text))
+        )
 
         initial_count = len(storage.get_all_items())
 
-        event = ClipboardEvent(content_type="text", content="Sensitive text during paranoia")
+        event = ClipboardEvent(
+            content_type="text", content="Sensitive text during paranoia"
+        )
         backend.emit_event(event)
 
         # Nothing signaled
@@ -150,13 +163,19 @@ class TestWatcherBackendIntegration:
     def test_secret_candidate_never_hits_storage(self, isolated_storage):
         backend = MockClipboardBackend()
         # Secret detector flags strings starting with 'ghp_'
-        pipeline = ClipboardPipeline(secret_detector=lambda text: text.startswith("ghp_"))
+        pipeline = ClipboardPipeline(
+            secret_detector=lambda text: text.startswith("ghp_")
+        )
         watcher = ClipboardWatcher(backend=backend, pipeline=pipeline)
 
         secret_signals = []
         captured_signals = []
-        watcher.secret_candidate_detected.connect(lambda payload: secret_signals.append(payload))
-        watcher.new_text_captured.connect(lambda item_id, text: captured_signals.append((item_id, text)))
+        watcher.secret_candidate_detected.connect(
+            lambda payload: secret_signals.append(payload)
+        )
+        watcher.new_text_captured.connect(
+            lambda item_id, text: captured_signals.append((item_id, text))
+        )
 
         initial_count = len(storage.get_all_items())
 

@@ -2,7 +2,8 @@
 ui/widgets/secret_toast.py
 ──────────────────────────
 A non-blocking toast displayed when a password or secret candidate is detected.
-Allows the user to save to Vault directly, keep in normal history (false positive),
+Allows the user to save to Vault directly, keep in normal history (false
+positive),
 or dismiss. Holds candidate text in memory only with a 60-second TTL.
 """
 
@@ -26,12 +27,17 @@ class SecretDetectedToast(QFrame):
     - Supports already_saved variant for pre-secured secrets.
     """
 
-    sig_save_to_vault = pyqtSignal(str)    # (candidate_text)
+    sig_save_to_vault = pyqtSignal(str)  # (candidate_text)
     sig_keep_in_history = pyqtSignal(str)  # (candidate_text)
-    sig_timeout = pyqtSignal(str)          # (candidate_text)
+    sig_timeout = pyqtSignal(str)  # (candidate_text)
     sig_dismissed = pyqtSignal()
 
-    def __init__(self, candidate_text: str, parent=None, already_saved: Optional[str] = None):
+    def __init__(
+        self,
+        candidate_text: str,
+        parent=None,
+        already_saved: Optional[str] = None,
+    ):
         super().__init__(parent)
         self._candidate_text: str = "" if already_saved else candidate_text
         self._already_saved: Optional[str] = already_saved
@@ -54,7 +60,9 @@ class SecretDetectedToast(QFrame):
         if already_saved:
             # Header with icon
             header = QLabel("✅ Already Secured")
-            header.setStyleSheet("color: #44ec85; font-weight: 700; font-size: 12px;")
+            header.setStyleSheet(
+                "color: #44ec85; font-weight: 700; font-size: 12px;"
+            )
             layout.addWidget(header)
 
             subtext = QLabel(f"Found in {already_saved} — nothing to do.")
@@ -64,11 +72,16 @@ class SecretDetectedToast(QFrame):
         else:
             # Header with icon
             header = QLabel("🛡️ Secret / Password Detected")
-            header.setStyleSheet("color: #00ff41; font-weight: 700; font-size: 12px;")
+            header.setStyleSheet(
+                "color: #00ff41; font-weight: 700; font-size: 12px;"
+            )
             layout.addWidget(header)
 
             # Subtext explaining zero-log behavior
-            subtext = QLabel("Prevented from saving to public board. What would you like to do?")
+            subtext = QLabel(
+                "Prevented from saving to public board. What would you "
+                "like to do?"
+            )
             subtext.setStyleSheet("color: #8c959c; font-size: 10px;")
             subtext.setWordWrap(True)
             layout.addWidget(subtext)
@@ -77,7 +90,8 @@ class SecretDetectedToast(QFrame):
         preview_lbl = QLabel("••••••••••••")
         preview_lbl.setStyleSheet(
             "background: #101214; color: #00ff41; padding: 4px 8px; "
-            "border-radius: 4px; font-family: monospace; font-size: 13px; letter-spacing: 2px;"
+            "border-radius: 4px; font-family: monospace; font-size: 13px; "
+            "letter-spacing: 2px;"
         )
         layout.addWidget(preview_lbl)
 
@@ -107,7 +121,9 @@ class SecretDetectedToast(QFrame):
         if not already_saved:
             keep_btn = QPushButton("📋 Keep")
             keep_btn.setFixedHeight(26)
-            keep_btn.setToolTip("False positive? Save to normal clipboard history")
+            keep_btn.setToolTip(
+                "False positive? Save to normal clipboard history"
+            )
             keep_btn.setStyleSheet("""
                 QPushButton {
                     background: #1c1f22;
@@ -154,7 +170,8 @@ class SecretDetectedToast(QFrame):
         if already_saved:
             QTimer.singleShot(4000, self._on_dismiss)
         else:
-            # 60s TTL timer — started in showEvent so it only ticks when toast is visible
+            # 60s TTL timer — started in showEvent so it only ticks when toast
+            # is visible
             self._ttl_timer = QTimer(self)
             self._ttl_timer.setSingleShot(True)
             self._ttl_timer.setInterval(60_000)

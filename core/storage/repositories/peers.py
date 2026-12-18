@@ -8,14 +8,18 @@ from datetime import datetime
 from ..database import _db
 
 
-def add_trusted_peer(node_id: str, device_name: str, shared_secret: str, ip: str = None) -> None:
+def add_trusted_peer(
+    node_id: str, device_name: str, shared_secret: str, ip: str = None
+) -> None:
     """Store a newly paired peer and its shared encryption key."""
     now = datetime.now().isoformat()
     with _db() as conn:
-        conn.execute("""
-            INSERT OR REPLACE INTO trusted_peers (node_id, device_name, shared_secret, ip_address, created_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, (node_id, device_name, shared_secret, ip, now))
+        conn.execute(
+            "\n            INSERT OR REPLACE INTO trusted_peers (node_id, "
+            "device_name, shared_secret, ip_address, created_at)\n            "
+            "VALUES (?, ?, ?, ?, ?)\n        ",
+            (node_id, device_name, shared_secret, ip, now),
+        )
 
 
 def get_trusted_peer(node_id: str) -> dict | None:
@@ -30,14 +34,18 @@ def get_trusted_peer(node_id: str) -> dict | None:
 def get_all_trusted_peers() -> list[dict]:
     """Retrieve a list of all paired devices."""
     with _db() as conn:
-        cursor = conn.execute("SELECT * FROM trusted_peers ORDER BY created_at DESC")
+        cursor = conn.execute(
+            "SELECT * FROM trusted_peers ORDER BY created_at DESC"
+        )
         return [dict(row) for row in cursor.fetchall()]
 
 
 def remove_trusted_peer(node_id: str) -> bool:
     """Un-pair a device."""
     with _db() as conn:
-        cursor = conn.execute("DELETE FROM trusted_peers WHERE node_id = ?", (node_id,))
+        cursor = conn.execute(
+            "DELETE FROM trusted_peers WHERE node_id = ?", (node_id,)
+        )
         return cursor.rowcount > 0
 
 

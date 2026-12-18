@@ -30,7 +30,9 @@ def vault_history_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db_file)
     monkeypatch.setattr(storage, "DB_PATH", ghost_db_file)
 
@@ -44,7 +46,8 @@ def vault_history_env(tmp_path, monkeypatch):
 
 
 def test_repository_history_retention_and_capping(vault_history_env):
-    """Verify VaultRepository keeps up to 3 history records and prunes older ones."""
+    """Verify VaultRepository keeps up to 3 history records and prunes older
+    ones."""
     repo = VaultRepository(vault_history_env["vault_db"])
     item_id = repo.add_item("API Key", "CIPHERTEXT_0", category="token")
 
@@ -79,7 +82,8 @@ def test_repository_cascade_delete_history(vault_history_env):
 
 
 def test_service_password_history_lifecycle_and_restore(vault_history_env):
-    """Verify VaultService saves history on password edit and restores correctly."""
+    """Verify VaultService saves history on password edit and restores
+    correctly."""
     pw = "MasterSecretKey!2026"
     save_master_password(pw)
 
@@ -87,7 +91,9 @@ def test_service_password_history_lifecycle_and_restore(vault_history_env):
     assert service.unlock(pw) is True
 
     # 1. Create a secret
-    item_id = service.add_secret("Production DB", "initial_pass_123", category="password")
+    item_id = service.add_secret(
+        "Production DB", "initial_pass_123", category="password"
+    )
     assert service.count_secret_history(item_id) == 0
 
     # 2. Update only title -> No history should be created
@@ -158,7 +164,9 @@ def test_controller_and_history_dialog_ui(vault_history_env, qapp):
     controller = VaultController(vault_service=service)
     controller.unlock(pw)
 
-    item_id = controller.add_secret("GitHub PAT", "ghp_initial", category="token")
+    item_id = controller.add_secret(
+        "GitHub PAT", "ghp_initial", category="token"
+    )
     controller.update_secret(item_id, secret_text="ghp_v2_rotated")
 
     summaries = controller.list_secrets()

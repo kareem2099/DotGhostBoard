@@ -70,8 +70,12 @@ class VaultUnlockDialog(QDialog):
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         subtitle = QLabel(
-            ("Enter your independent Vault password.\n" if independent else "Enter Master Password to unlock encrypted secrets.\n") +
-            "Secrets are encrypted at rest with AES-256-GCM."
+            (
+                "Enter your independent Vault password.\n"
+                if independent
+                else ("Enter Master Password to unlock encrypted secrets.\n")
+            )
+            + "Secrets are encrypted at rest with AES-256-GCM."
         )
         subtitle.setObjectName("VaultUnlockSubtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -82,9 +86,16 @@ class VaultUnlockDialog(QDialog):
         divider.setObjectName("VaultUnlockDivider")
 
         # Password Input Row with Eye Toggle
-        self.pw_input = PasswordInputWidget(placeholder="Vault Password…" if independent else "Master Password…", parent=self)
+        self.pw_input = PasswordInputWidget(
+            placeholder=(
+                "Vault Password…" if independent else ("Master Password…")
+            ),
+            parent=self,
+        )
         self.pw_input.returnPressed.connect(self._on_submit)
-        self.pw_input.setToolTip("Enter the Vault password configured in Settings → Eclipse.")
+        self.pw_input.setToolTip(
+            "Enter the Vault password configured in Settings → Eclipse."
+        )
 
         # Error label
         self.error_lbl = QLabel("")
@@ -124,13 +135,17 @@ class VaultUnlockDialog(QDialog):
         if not has_master_password():
             self.pw_input.setEnabled(False)
             self.submit_btn.setEnabled(False)
-            self.error_lbl.setText("No Master Password configured. Set one in Settings (⚙) first.")
+            self.error_lbl.setText(
+                "No Master Password configured. Set one in Settings (⚙) first."
+            )
 
     def _apply_style(self) -> None:
-        """Apply theme from ui/ghost.qss if not already active on the application."""
+        """Apply theme from ui/ghost.qss if not already active on the
+        application."""
         app = QApplication.instance()
         if not self.styleSheet() and not (app and app.styleSheet()):
             from core.paths import resource_path
+
             qss_file = resource_path("ui", "ghost.qss")
             if os.path.exists(qss_file):
                 try:

@@ -35,7 +35,9 @@ def wire_dashboard_controllers(dash: Dashboard) -> None:
     hc.secret_copy_requested.connect(sc.handle_secret_copy)
     sc.copy_payload_ready.connect(hc.record_copy_result)
     hc.encrypt_requested.connect(lambda iid: sc.encrypt_item(iid, dash))
-    hc.decrypt_requested.connect(lambda iid: sc.decrypt_item(iid, confirm=True, parent_widget=dash))
+    hc.decrypt_requested.connect(
+        lambda iid: sc.decrypt_item(iid, confirm=True, parent_widget=dash)
+    )
     sc.item_security_changed.connect(hc.refresh_item)
     hc.reveal_requested.connect(dash._on_reveal_requested)
     hc.pin_suggested.connect(dash._on_pin_suggested)
@@ -43,20 +45,19 @@ def wire_dashboard_controllers(dash: Dashboard) -> None:
     hc.item_activated.connect(dash._on_item_activated)
 
     dash.sync_controller.api_text_received.connect(dash._on_sync_item_received)
-    dash.sync_controller.sync_received_signal.connect(dash._on_sync_item_received)
+    dash.sync_controller.sync_received_signal.connect(
+        dash._on_sync_item_received
+    )
 
     hc.status_message.connect(dash.statusBar().showMessage)
     cc.status_message.connect(dash.statusBar().showMessage)
     dash.sync_controller.status_message.connect(dash.statusBar().showMessage)
 
     def _update_topbar_stats(stats: dict):
-        total = stats.get("total", 0)
-        pinned = stats.get("pinned", stats.get("total_pinned", 0))
         texts = stats.get("texts", 0)
         images = stats.get("images", 0)
-        dash.topbar.set_stats_text(
-            f"Total: {total}  |  📌 {pinned}  |  T: {texts}  I: {images}"
-        )
+        dash.topbar.set_stats_text(f"Text: {texts}  ·  Images: {images}")
 
     hc.stats_updated.connect(_update_topbar_stats)
+    hc.stats_updated.connect(lambda _stats: cc.refresh())
     hc.refresh_stats()

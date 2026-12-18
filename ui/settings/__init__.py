@@ -14,7 +14,12 @@ All existing callers continue to work without any changes:
 """
 
 from ui.settings.dialog import SettingsDialog
-from ui.settings._io import load_settings, save_settings, SETTINGS_PATH, _DEFAULTS
+from ui.settings._io import (
+    load_settings,
+    save_settings,
+    SETTINGS_PATH,
+    _DEFAULTS,
+)
 from ui.tag_manager import TagManagerDialog
 
 __all__ = [

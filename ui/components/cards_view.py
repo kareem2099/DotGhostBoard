@@ -49,7 +49,9 @@ class CardsView(QScrollArea):
         super().__init__(parent)
         self.setObjectName("CardsScrollArea")
         self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
 
         self._drop_target_card: Optional[QWidget] = None
 
@@ -61,7 +63,7 @@ class CardsView(QScrollArea):
 
         self.setWidget(self.cards_container)
 
-    # ── Widget Placement ──────────────────────────────────────────────────────
+    # ── Widget Placement ────────────────────────────────────────────────────
 
     def add_card_widget(self, card: QWidget, at_top: bool = True):
         if at_top:
@@ -74,7 +76,8 @@ class CardsView(QScrollArea):
         card.deleteLater()
 
     def replace_card_widget(self, old_card: QWidget, new_card: QWidget):
-        """Placement-only replacement of a card widget at the same layout index."""
+        """Placement-only replacement of a card widget at the same layout
+        index."""
         idx = self.cards_layout.indexOf(old_card)
         if idx >= 0:
             self.cards_layout.removeWidget(old_card)
@@ -82,7 +85,9 @@ class CardsView(QScrollArea):
             self.cards_layout.insertWidget(idx, new_card)
 
     def all_card_widgets(self) -> list[QWidget]:
-        """Return all card widgets in visual layout order (excluding stretch)."""
+        """
+        Return all card widgets in visual layout order (excluding stretch).
+        """
         widgets = []
         for i in range(self.cards_layout.count() - 1):
             item = self.cards_layout.itemAt(i)
@@ -95,7 +100,9 @@ class CardsView(QScrollArea):
         return [w for w in self.all_card_widgets() if w.isVisible()]
 
     def reorder_widgets(self, cards_in_order: list[QWidget]):
-        """Re-insert all card widgets into layout matching the specified order."""
+        """
+        Re-insert all card widgets into layout matching the specified order.
+        """
         for card in cards_in_order:
             self.cards_layout.removeWidget(card)
         for order, card in enumerate(cards_in_order):
@@ -104,7 +111,7 @@ class CardsView(QScrollArea):
     def ensure_card_visible(self, card: QWidget):
         self.ensureWidgetVisible(card)
 
-    # ── Drag & Drop Event Handlers ────────────────────────────────────────────
+    # ── Drag & Drop Event Handlers ──────────────────────────────────────────
 
     def handle_drag_enter(self, event):
         if event.mimeData().hasFormat("application/x-dotghost-card-id"):
@@ -123,7 +130,11 @@ class CardsView(QScrollArea):
 
         for i in range(layout.count() - 1):
             w_item = layout.itemAt(i)
-            if w_item and w_item.widget() and w_item.widget().geometry().contains(drop_pos):
+            if (
+                w_item
+                and w_item.widget()
+                and w_item.widget().geometry().contains(drop_pos)
+            ):
                 new_target = w_item.widget()
                 break
 
@@ -160,7 +171,10 @@ class CardsView(QScrollArea):
 
         try:
             dragged_id = int(
-                event.mimeData().data("application/x-dotghost-card-id").data().decode()
+                event.mimeData()
+                .data("application/x-dotghost-card-id")
+                .data()
+                .decode()
             )
         except (ValueError, AttributeError):
             event.ignore()

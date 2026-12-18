@@ -54,8 +54,10 @@ network connections for the following features:
 - Enabled Nexus discovery and pairing exchange local-network device information;
   paired clipboard sync encrypts text sent between trusted peers.
 - The optional API listens on its configured port on all IPv4 interfaces
-  (`0.0.0.0`), rather than only loopback. Dashboard API requests require its Bearer
-  token; pairing and peer sync use their separate PIN/trust mechanisms.
+  (`0.0.0.0`), so peers can pair and sync. Dashboard API requests answer only
+  local requests and require its Bearer token, because the token travels in
+  plain HTTP. Pairing and peer sync use their separate PIN/trust mechanisms.
+  Request bodies are limited to 1 MiB.
 
 Vault databases are not synchronized by the Dashboard LAN sync feature. Recovery
 writes encrypted files to the chosen folder; the app does not itself provide cloud
@@ -66,19 +68,41 @@ Review update and API/network settings when controlling connectivity.
 
 Dashboard auto-lock is optional and disabled by default. Vault idle-lock is separate.
 Normal clipboard capture initializes Vault secret recognition before resuming;
-recognized Vault values and imported CSV password components are excluded from
-Dashboard capture. A locked Vault retains a process-local keyed recognition index. After the first
+recognized Vault values, retained password versions, and imported CSV password
+components are excluded from Dashboard capture. The same check protects API imports,
+API listings, and LAN sync. A locked Vault retains a process-local keyed recognition index. After the first
 successful authentication in a process, Dashboard locking also keeps protected local
 capture active while clearing decryption keys and hiding Dashboard/Spotlight. API and
-LAN sync stop while locked. Suspected new secrets are excluded without plaintext
-fallback or a review popup; unlock and copy again to review. Capture stays stopped
-before initial authentication or when explicitly paused. Unavailable membership checks
-never authorize a save.
+LAN sync stop while locked. After one authenticated setup, cold autostart can seal captures
+without retaining a password or decryption key. Each capture uses ephemeral X25519, HKDF-SHA256
+and AES-256-GCM, binding its record ID and recipient key. The private key is encrypted with
+the Dashboard key in `capture-inbox-key.json`; `capture-inbox.db` contains encrypted event
+payloads, including screenshot pixels. Both files are profile-local with mode 0600.
+Authentication rechecks queued captures against Vault membership before history insertion.
+Known secrets are discarded; suspected new secrets become encrypted Eclipse items. Replay
+waits for both passwords in independent mode, suppresses outbound sync, and acknowledges
+only persisted or explicitly excluded captures. Corrupt records remain available for recovery.
+Password rotation rewraps the inbox key. A private credential journal holds the
+previous wrappers and settings during a change. A commit ID in the history
+transaction determines which credential state to recover on startup. Password
+removal checks for queued captures and active media writes before publishing
+decrypted history. If protected data survives missing credential files, startup
+opens recovery. Recovery also checks media-only Vaults and pending file imports.
+Capture remains stopped when explicitly paused, or when initial setup has not completed
+and no safe capture key exists. Unavailable membership checks never authorize plaintext.
+The sealed inbox has a 64 MiB limit per event; persistence failures request backend retry.
+Back up the whole profile to preserve pending captures and their key; Vault-only exports
+do not include this inbox. Losing the Dashboard password also loses access to pending captures.
+Application filters run before capture persistence. Clipboard images remain in
+memory until policy checks accept them. PRIMARY selections rejected by the capture
+policy are not automatically mirrored into the regular clipboard.
 
 New `.vault` exports and `.dgb-recovery` archives use authenticated AES-256-GCM
 encryption and Argon2id passphrase protection. Recovery requires a readable archive
 and its backup passphrase. It cannot reconstruct data after every usable copy is lost.
 Scheduled recovery work requires the application and Vault to be unlocked.
+Manual exports use private files and atomic replacement to preserve an existing copy
+if publication fails. Manual and recovery archives are limited to 128 MiB.
 
 For a complete profile backup, close the application and preserve the whole profile
 directory, including `ghost.db`, `vault.db`, `eclipse.salt`, `eclipse.verify`, and any
@@ -105,3 +129,27 @@ are not an independent security audit or a guarantee against every attack.
 The v2.1.4 release tag and commit are OpenPGP-signed. Its official Linux builds
 include SHA-256 checksums and detached OpenPGP signatures. Match the signing
 fingerprint in the release notes and verify signatures and checksums before installing.
+
+### Media Vault
+
+The Media Vault stores authenticated 1 MiB chunks in a separate SQLite
+database. A per-object ephemeral X25519 key exchange and HKDF-SHA256 derive
+the AES-GCM key. The object ID and chunk number bind each encrypted chunk
+to its position. Authenticated metadata includes the expected size, content
+digest, filename, thumbnail, tags and folder. Record count and approximate
+file sizes are visible on disk.
+
+Opening The Vault once provisions a public capture key. The corresponding
+private key derives from the Vault data key, including in independent-password
+mode. Sealed file-import intents allow retry after an interrupted session.
+An unfinished import needs the same source file to complete after restart.
+In-process video playback reads authenticated chunks on demand. Copying a
+photo uses the password-manager clipboard hint and clears the app's copy
+after 30 seconds or on Vault lock. Other applications with clipboard access
+can read a photo while it is on the system clipboard.
+
+Portable media backups use a separate passphrase, the project's bounded
+Argon2id profile, and an authenticated encrypted index and payloads. A
+restore commits complete, verified files individually and can be retried.
+Saving a decrypted copy explicitly writes the selected file to the chosen
+destination. Existing text recovery archives retain their original scope.

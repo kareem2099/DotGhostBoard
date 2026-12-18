@@ -28,17 +28,67 @@ class HistoryService:
     ) -> list[dict]:
         """
         Fetch a page of clipboard history items according to active filters.
-        Precedence: collection > search query > tag filter > all items.
+        Collection, search and tag filters are combined before pagination.
         """
         if collection_id is not None:
-            return self._storage.get_items_by_collection(collection_id, limit=limit, offset=offset)
+            if query or tag:
+                return self._storage.get_items_by_collection(
+                    collection_id,
+                    limit=limit,
+                    offset=offset,
+                    query=query,
+                    tag_filter=tag,
+                )
+            return self._storage.get_items_by_collection(
+                collection_id, limit=limit, offset=offset
+            )
         if query:
-            return self._storage.search_items(query, tag, limit=limit, offset=offset)
+            return self._storage.search_items(
+                query, tag, limit=limit, offset=offset
+            )
         if tag:
-            return self._storage.get_items_by_tag(tag, limit=limit, offset=offset)
+            return self._storage.get_items_by_tag(
+                tag, limit=limit, offset=offset
+            )
         return self._storage.get_all_items(limit=limit, offset=offset)
 
-    def add_item(self, item_type: str, content: str, preview: Optional[str] = None) -> int:
+    def matches_filters(self, item, *, query="", tag=None, collection_id=None):
+        """Apply the active view's filters to an incoming clipboard item."""
+        if (
+            collection_id is not None
+            and item.get("collection_id") != collection_id
+        ):
+            return False
+        if query and (
+            item.get("type") != "text"
+            or query.lower() not in item.get("content", "").lower()
+        ):
+            return False
+        if tag:
+            normalized = tag.strip().lower()
+            normalized = (
+                normalized if normalized.startswith("#") else "#" + normalized
+            )
+            if normalized not in (item.get("tags") or "").lower().split(","):
+                return False
+        return True
+
+    def enforce_history_limit(self, limit):
+        """
+        Trim all ordinary history, preserving pinned and encrypted records.
+        """
+        removed = 0
+        while True:
+            count = self._storage.auto_purge_history(
+                max_items=max(0, limit), chunk=100
+            )
+            removed += count
+            if not count:
+                return removed
+
+    def add_item(
+        self, item_type: str, content: str, preview: Optional[str] = None
+    ) -> int:
         """Add a new item to history and return its ID."""
         return self._storage.add_item(item_type, content, preview)
 
@@ -46,7 +96,9 @@ class HistoryService:
         """Retrieve single item by id."""
         return self._storage.get_item_by_id(item_id)
 
-    def delete_item(self, item_id: int, secure: bool = False, force: bool = False) -> bool:
+    def delete_item(
+        self, item_id: int, secure: bool = False, force: bool = False
+    ) -> bool:
         """Delete an item and its associated media files."""
         return self._storage.delete_item(item_id, secure=secure, force=force)
 
@@ -59,7 +111,9 @@ class HistoryService:
         return deleted
 
     def toggle_pin(self, item_id: int) -> Optional[bool]:
-        """Toggle pinned status of an item. Returns new pinned state or None."""
+        """
+        Toggle pinned status of an item. Returns new pinned state or None.
+        """
         return self._storage.toggle_pin(item_id)
 
     def toggle_pins(self, item_ids: list[int]) -> dict[int, bool]:
@@ -74,17 +128,22 @@ class HistoryService:
     def record_copy(self, item_id: int) -> tuple[int, bool, bool]:
         """
         Record a copy event for an item.
-        Increments copy count in DB and determines if pin suggestions or auto-pins apply.
+        Increments copy count in DB and determines if pin suggestions or
+        auto-pins apply.
 
         Returns:
             (new_copy_count, should_suggest_pin, auto_pinned)
         """
         new_count = self._storage.increment_copy_count(item_id)
-        should_suggest = (new_count == PIN_SUGGESTION_THRESHOLD)
+        should_suggest = new_count == PIN_SUGGESTION_THRESHOLD
         auto_pinned = False
 
         item = self._storage.get_item_by_id(item_id)
-        if item and not item.get("is_pinned") and new_count >= AUTO_PIN_THRESHOLD:
+        if (
+            item
+            and not item.get("is_pinned")
+            and new_count >= AUTO_PIN_THRESHOLD
+        ):
             self._storage.toggle_pin(item_id)
             auto_pinned = True
 
@@ -107,7 +166,8 @@ class HistoryService:
         return self._storage.export_items(item_ids, fmt)
 
     def clean_old_captures(self, keep: int = 100) -> int:
-        """Auto-cleanup older capture files keeping only the most recent `keep`."""
+        """Auto-cleanup older capture files keeping only the most recent
+        `keep`."""
         return self._storage.clean_old_captures(keep)
 
     def delete_unpinned_items(self) -> None:
@@ -118,9 +178,19 @@ class HistoryService:
         """Update explicit manual sort order."""
         self._storage.update_sort_order(item_id, order)
 
+    def reorder_items(self, item_ids: list[int]) -> dict[int, int]:
+        return self._storage.reorder_items(item_ids)
+
     def get_stats(self) -> dict:
         """Return global usage and storage statistics."""
         return self._storage.get_stats()
+
+    def get_combined_stats(self) -> dict:
+        """Return global + today statistics in a single DB round-trip."""
+        try:
+            return self._storage.get_today_stats()
+        except Exception:
+            return self._storage.get_stats()
 
 
 # Alias for explicit naming

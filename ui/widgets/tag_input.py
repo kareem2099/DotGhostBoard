@@ -5,7 +5,11 @@ TagInputRow widget — wrapping chip area + inline text input.
 """
 
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QCompleter
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QCompleter,
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QStringListModel
 import core.storage as storage
@@ -18,8 +22,8 @@ class TagInputRow(QWidget):
     for adding new ones.  Autocompletes from existing DB tags.
     """
 
-    sig_tag_added   = pyqtSignal(str)   # new tag confirmed by user
-    sig_tag_removed = pyqtSignal(str)   # chip × clicked
+    sig_tag_added = pyqtSignal(str)  # new tag confirmed by user
+    sig_tag_removed = pyqtSignal(str)  # chip × clicked
 
     def __init__(self, item_id: int, tags: list[str], parent=None):
         super().__init__(parent)
@@ -76,6 +80,12 @@ class TagInputRow(QWidget):
 
     # ── private ───────────────────────────────────
     def _add_chip(self, tag: str):
+        if any(
+            chip.tag == tag
+            for chip in self.findChildren(TagChip)
+            if self._chip_row.indexOf(chip) >= 0
+        ):
+            return
         chip = TagChip(tag)
         chip.sig_remove.connect(self._on_chip_remove)
         # Insert before stretch (last item)
@@ -96,7 +106,7 @@ class TagInputRow(QWidget):
 
     def _refresh_completer(self):
         all_tags = storage.get_all_tags()
-        model    = QStringListModel(all_tags)
+        model = QStringListModel(all_tags)
         completer = QCompleter(model, self._input)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)

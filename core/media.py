@@ -2,13 +2,15 @@ import os
 import shutil
 from datetime import datetime
 from PyQt6.QtGui import QImage
-from PyQt6.QtCore import QBuffer, QIODevice
-from PyQt6.QtCore import QMimeData  # type hint
+from PyQt6.QtCore import QBuffer, QIODevice, QMimeData  # type hint
 
-_USER_DATA    = os.path.join(os.path.expanduser("~"), ".config", "dotghostboard")
-CAPTURES_DIR  = os.path.join(_USER_DATA, "captures")
-PINS_DIR      = os.path.join(_USER_DATA, "pins")
-VLOGS_DIR     = os.path.join(_USER_DATA, "v_logs")
+_USER_DATA = os.getenv(
+    "DOTGHOST_HOME",
+    os.path.join(os.path.expanduser("~"), ".config", "dotghostboard"),
+)
+CAPTURES_DIR = os.path.join(_USER_DATA, "captures")
+PINS_DIR = os.path.join(_USER_DATA, "pins")
+VLOGS_DIR = os.path.join(_USER_DATA, "v_logs")
 
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".wmv"}
 
@@ -17,12 +19,43 @@ def _ensure_dirs():
     for d in [CAPTURES_DIR, PINS_DIR, VLOGS_DIR]:
         os.makedirs(d, exist_ok=True)
 
+
 _ensure_dirs()
 
 
 # ─────────────────────────────────────────────
 # Images
 # ─────────────────────────────────────────────
+def encode_qimage_png(qimage: QImage) -> bytes | None:
+    """Encode a QImage as PNG bytes in memory without touching disk."""
+    if qimage is None or qimage.isNull():
+        return None
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    try:
+        if not qimage.save(buf, "PNG"):
+            return None
+        return bytes(buf.data())
+    finally:
+        buf.close()
+
+
+def save_png_bytes(png_bytes: bytes) -> str | None:
+    """Persist pre-encoded PNG bytes into CAPTURES_DIR and return path."""
+    if not png_bytes:
+        return None
+    os.makedirs(CAPTURES_DIR, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    filepath = os.path.join(CAPTURES_DIR, f"capture_{timestamp}.png")
+    try:
+        with open(filepath, "wb") as fh:
+            fh.write(png_bytes)
+        return filepath
+    except OSError as exc:
+        print(f"[Media] Failed to write PNG bytes: {exc}")
+        return None
+
+
 def save_image_from_qimage(qimage: QImage) -> str | None:
     """
     Takes a QImage from the Clipboard and saves it as .png.
@@ -31,9 +64,10 @@ def save_image_from_qimage(qimage: QImage) -> str | None:
     if qimage is None or qimage.isNull():
         return None
 
+    os.makedirs(CAPTURES_DIR, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename  = f"capture_{timestamp}.png"
-    filepath  = os.path.join(CAPTURES_DIR, filename)
+    filename = f"capture_{timestamp}.png"
+    filepath = os.path.join(CAPTURES_DIR, filename)
 
     try:
         if qimage.save(filepath, "PNG"):
@@ -55,7 +89,7 @@ def copy_image_to_pins(src_path: str) -> str | None:
     if not src_path or not os.path.exists(src_path):
         return None
 
-    filename  = os.path.basename(src_path)
+    filename = os.path.basename(src_path)
     dest_path = os.path.join(PINS_DIR, filename)
     try:
         if not os.path.exists(dest_path):
@@ -131,7 +165,7 @@ def cleanup_captures(keep_last: int = 100):
     try:
         files = sorted(
             [os.path.join(CAPTURES_DIR, f) for f in os.listdir(CAPTURES_DIR)],
-            key=os.path.getmtime
+            key=os.path.getmtime,
         )
         for f in files[:-keep_last] if len(files) > keep_last else []:
             os.remove(f)

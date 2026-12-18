@@ -1,7 +1,8 @@
 """
 core/services
 ─────────────
-Application service layer encapsulating business logic, queries, and orchestration.
+Application service layer encapsulating business logic, queries, and
+orchestration.
 Decouples UI and Controllers from direct SQLite storage and low-level crypto.
 """
 

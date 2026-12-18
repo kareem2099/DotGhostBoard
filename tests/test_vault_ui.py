@@ -2,7 +2,8 @@
 tests/test_vault_ui.py
 ──────────────────────
 Comprehensive unit and integration tests for Phase 7: The Vault UI subsystem.
-Covers VaultController, SecretCard, VaultUnlockDialog, SecretDialog, VaultPanel,
+Covers VaultController, SecretCard, VaultUnlockDialog, SecretDialog,
+VaultPanel,
 and Dashboard coordination.
 """
 
@@ -64,12 +65,16 @@ def vault_ui_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db_file)
     monkeypatch.setattr(storage, "DB_PATH", ghost_db_file)
 
     mem_clip = InMemoryClipboard()
-    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: mem_clip))
+    monkeypatch.setattr(
+        QApplication, "clipboard", staticmethod(lambda: mem_clip)
+    )
 
     storage.init_db()
     init_vault_db(vault_db_file)
@@ -93,6 +98,7 @@ def vault_ui_env(tmp_path, monkeypatch):
 # ══════════════════════════════════════════════════════════════════════════════
 # 1. VaultController Tests
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def test_vault_controller_init(vault_ui_env):
     controller = vault_ui_env["controller"]
@@ -141,12 +147,19 @@ def test_vault_controller_idle_lock(vault_ui_env):
     assert controller.is_unlocked is False
 
 
-def test_vault_controller_reveal_and_copy_exception_handling(vault_ui_env, monkeypatch):
+def test_vault_controller_reveal_and_copy_exception_handling(
+    vault_ui_env, monkeypatch
+):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
 
-    # Mock service.get_secret to raise an unexpected SQLite / Decryption exception
-    monkeypatch.setattr(controller.service, "get_secret", MagicMock(side_effect=RuntimeError("Corrupted SQLite record")))
+    # Mock service.get_secret to raise an unexpected SQLite / Decryption
+    # exception
+    monkeypatch.setattr(
+        controller.service,
+        "get_secret",
+        MagicMock(side_effect=RuntimeError("Corrupted SQLite record")),
+    )
 
     msgs = []
     controller.status_message.connect(lambda m: msgs.append(m))
@@ -162,10 +175,14 @@ def test_vault_controller_add_and_list_secrets(vault_ui_env):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
 
-    item_id = controller.add_secret("Prod AWS Key", "AKIAIOSFODNN7EXAMPLE", category="token")
+    item_id = controller.add_secret(
+        "Prod AWS Key", "AKIAIOSFODNN7EXAMPLE", category="token"
+    )
     assert item_id > 0
 
-    item_id2 = controller.add_secret("Admin SSH Key", "ssh-ed25519 AAAAC3NzaC1", category="key")
+    item_id2 = controller.add_secret(
+        "Admin SSH Key", "ssh-ed25519 AAAAC3NzaC1", category="key"
+    )
     assert item_id2 > 0
 
     all_items = controller.list_secrets()
@@ -201,8 +218,15 @@ def test_vault_controller_update_secret(vault_ui_env):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
 
-    item_id = controller.add_secret("Staging DB", "postgres://old_user:pass@host", category="password")
-    success = controller.update_secret(item_id, title="Prod DB", secret_text="postgres://new_user:pass@host", category="password")
+    item_id = controller.add_secret(
+        "Staging DB", "postgres://old_user:pass@host", category="password"
+    )
+    success = controller.update_secret(
+        item_id,
+        title="Prod DB",
+        secret_text="postgres://new_user:pass@host",
+        category="password",
+    )
     assert success is True
 
     updated_secret = controller.reveal_secret(item_id)
@@ -268,7 +292,9 @@ def test_vault_controller_find_duplicate(vault_ui_env):
     assert controller.find_duplicate("my_secret_pass_123") is None
 
     # Add secret
-    item_id = controller.add_secret("Gmail Account", "my_secret_pass_123", category="password")
+    item_id = controller.add_secret(
+        "Gmail Account", "my_secret_pass_123", category="password"
+    )
 
     # Matching exact plaintext
     dup = controller.find_duplicate("my_secret_pass_123")
@@ -288,10 +314,13 @@ def test_vault_controller_find_duplicate(vault_ui_env):
 # 2. SecretCard Component Tests
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def test_secret_card_masked_by_default(vault_ui_env, qapp):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
-    _ = controller.add_secret("AWS API Key", "super_secret_key", category="token")
+    _ = controller.add_secret(
+        "AWS API Key", "super_secret_key", category="token"
+    )
     summary = controller.list_secrets()[0]
 
     card = SecretCard(summary, controller)
@@ -300,7 +329,10 @@ def test_secret_card_masked_by_default(vault_ui_env, qapp):
     assert card.payload_label.text() == "••••••••••••••••"
     assert card.payload_label.textFormat() == Qt.TextFormat.PlainText
     assert card.payload_label.maximumHeight() == 120
-    assert card.payload_label.textInteractionFlags() == Qt.TextInteractionFlag.NoTextInteraction
+    assert (
+        card.payload_label.textInteractionFlags()
+        == Qt.TextInteractionFlag.NoTextInteraction
+    )
     assert not card.is_revealed
     assert "TOKEN" in card.cat_badge.text()
 
@@ -308,7 +340,9 @@ def test_secret_card_masked_by_default(vault_ui_env, qapp):
 def test_secret_card_reveal_toggle(vault_ui_env, qapp):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
-    _ = controller.add_secret("RevealCardTest", "decrypted_token_value", category="token")
+    _ = controller.add_secret(
+        "RevealCardTest", "decrypted_token_value", category="token"
+    )
     summary = controller.list_secrets()[0]
 
     card = SecretCard(summary, controller)
@@ -372,7 +406,9 @@ def test_secret_card_edit_and_delete_signals(vault_ui_env, qapp, monkeypatch):
     card.delete_requested.connect(lambda iid: delete_signals.append(iid))
 
     # Mock user answering Yes to deletion confirmation
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes
+    )
     card.delete_btn.click()
     assert delete_signals == [item_id]
 
@@ -380,6 +416,7 @@ def test_secret_card_edit_and_delete_signals(vault_ui_env, qapp, monkeypatch):
 # ══════════════════════════════════════════════════════════════════════════════
 # 3. VaultUnlockDialog & SecretDialog Tests
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def test_vault_unlock_dialog_validation(vault_ui_env, qapp):
     controller = vault_ui_env["controller"]
@@ -465,6 +502,7 @@ def test_vault_unlock_dialog_accept_scrubs_pw_input(vault_ui_env, qapp):
 # 4. VaultPanel Tests
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def test_vault_panel_toggle_visibility(vault_ui_env, qapp):
     controller = vault_ui_env["controller"]
     panel = VaultPanel(controller)
@@ -528,8 +566,12 @@ def test_vault_panel_category_filter_switching(vault_ui_env, qapp):
 def test_vault_panel_search_filtering(vault_ui_env, qapp):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
-    controller.add_secret("Production Database", "db_pass_1", category="password")
-    controller.add_secret("Development Redis", "redis_pass_2", category="password")
+    controller.add_secret(
+        "Production Database", "db_pass_1", category="password"
+    )
+    controller.add_secret(
+        "Development Redis", "redis_pass_2", category="password"
+    )
 
     panel = VaultPanel(controller)
     panel.show_panel()
@@ -581,39 +623,65 @@ def test_vault_panel_save_with_relock_retry(vault_ui_env, qapp, monkeypatch):
     controller.unlock(vault_ui_env["password"])
     panel = VaultPanel(controller)
 
-    # Simulate: user opened add secret dialog while unlocked, but vault locked before saving
+    # Simulate: user opened add secret dialog while unlocked, but vault locked
+    # before saving
     controller.lock()
     assert not controller.is_unlocked
 
     # Mock prompt_unlock to simulate successful re-authentication
-    monkeypatch.setattr(panel, "_prompt_unlock", lambda: controller.unlock(vault_ui_env["password"]))
+    monkeypatch.setattr(
+        panel,
+        "_prompt_unlock",
+        lambda: controller.unlock(vault_ui_env["password"]),
+    )
 
     # Calling _save_with_relock_retry prompts unlock and successfully saves
-    res = panel._save_with_relock_retry(controller.add_secret, "SavedAfterRelock", "my_val", category="generic")
+    res = panel._save_with_relock_retry(
+        controller.add_secret, "SavedAfterRelock", "my_val", category="generic"
+    )
     assert res is not None
     assert controller.is_unlocked is True
-    assert any(s.title == "SavedAfterRelock" for s in controller.list_secrets())
+    assert any(
+        s.title == "SavedAfterRelock" for s in controller.list_secrets()
+    )
 
 
-def test_vault_panel_prompt_add_duplicate_secret(vault_ui_env, qapp, monkeypatch):
+def test_vault_panel_prompt_add_duplicate_secret(
+    vault_ui_env, qapp, monkeypatch
+):
     controller = vault_ui_env["controller"]
     controller.unlock(vault_ui_env["password"])
     panel = VaultPanel(controller)
 
     # First add
-    first_id = controller.add_secret("Gmail Password", "secret_duplicate_candidate", category="password")
+    first_id = controller.add_secret(
+        "Gmail Password", "secret_duplicate_candidate", category="password"
+    )
 
     # Second add with same secret payload via _prompt_add_secret
     from ui.vault.secret_dialog import SecretDialog, SecretData
-    monkeypatch.setattr(SecretDialog, "exec", lambda self: SecretDialog.DialogCode.Accepted)
-    monkeypatch.setattr(SecretDialog, "get_data", lambda self: SecretData("Password Gmail", "secret_duplicate_candidate", "password"))
+
+    monkeypatch.setattr(
+        SecretDialog, "exec", lambda self: SecretDialog.DialogCode.Accepted
+    )
+    monkeypatch.setattr(
+        SecretDialog,
+        "get_data",
+        lambda self: SecretData(
+            "Password Gmail", "secret_duplicate_candidate", "password"
+        ),
+    )
 
     statuses = []
     controller.status_message.connect(statuses.append)
 
-    ret_id = panel._prompt_add_secret(prefill_secret="secret_duplicate_candidate")
+    ret_id = panel._prompt_add_secret(
+        prefill_secret="secret_duplicate_candidate"
+    )
     assert ret_id == first_id, "Must return existing dup.id on duplicate"
-    assert controller.count() == 1, "Must not create second item in vault database"
+    assert (
+        controller.count() == 1
+    ), "Must not create second item in vault database"
     assert any("Already saved as 'Gmail Password'" in s for s in statuses)
 
 
@@ -627,7 +695,10 @@ def test_vault_panel_event_filter_touches_idle_timer(vault_ui_env, qapp):
 
     from PyQt6.QtGui import QKeyEvent
     from PyQt6.QtCore import QEvent
-    key_event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a")
+
+    key_event = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a"
+    )
     app = QApplication.instance()
     app.sendEvent(panel.search_box, key_event)
 
@@ -635,7 +706,9 @@ def test_vault_panel_event_filter_touches_idle_timer(vault_ui_env, qapp):
     panel.hide_panel()
 
 
-def test_vault_panel_activity_filter_detects_dialog_keypress(vault_ui_env, qapp):
+def test_vault_panel_activity_filter_detects_dialog_keypress(
+    vault_ui_env, qapp
+):
     from PyQt6.QtCore import QEvent
     from PyQt6.QtGui import QKeyEvent
 
@@ -647,7 +720,9 @@ def test_vault_panel_activity_filter_detects_dialog_keypress(vault_ui_env, qapp)
     panel.controller.touch = spy_touch
 
     dlg = SecretDialog(parent=panel)
-    key_ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_X, Qt.KeyboardModifier.NoModifier, "x")
+    key_ev = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_X, Qt.KeyboardModifier.NoModifier, "x"
+    )
     QApplication.sendEvent(dlg.title_input, key_ev)
 
     spy_touch.assert_called()
@@ -698,7 +773,9 @@ def test_self_paste_announced_before_clipboard_write(vault_ui_env, qapp):
     iid = c.add_secret("X", "secret_val")
     QApplication.clipboard().clear()
     seen = []
-    c.secret_copy_starting.connect(lambda: seen.append(QApplication.clipboard().text()))
+    c.secret_copy_starting.connect(
+        lambda: seen.append(QApplication.clipboard().text())
+    )
     c.copy_secret(iid)
     assert seen and seen[0] != "secret_val"
 
@@ -727,7 +804,8 @@ def test_vault_lock_preserve_clipboard_when_flag_false(vault_ui_env, qapp):
     assert not c.is_unlocked
     assert QApplication.clipboard().text() == "dont_wipe_on_hide"
 
-    # When scrub timer expires, it wipes clipboard and announces "Clipboard cleared"
+    # When scrub timer expires, it wipes clipboard and announces "Clipboard
+    # cleared"
     statuses = []
     c.status_message.connect(statuses.append)
     c._on_clipboard_scrub_timeout()
@@ -738,6 +816,7 @@ def test_vault_lock_preserve_clipboard_when_flag_false(vault_ui_env, qapp):
 # ══════════════════════════════════════════════════════════════════════════════
 # 5. Dashboard Vault Coordination Tests
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def test_dashboard_vault_integration(mock_dashboard):
     dash = mock_dashboard
@@ -765,7 +844,8 @@ def test_dashboard_vault_integration(mock_dashboard):
     assert not dash.vault_panel.isHidden()
     assert dash.width() >= orig_w + 300
 
-    # Available width should exclude drawer width, keeping sidebar compact/hidden
+    # Available width should exclude drawer width, keeping sidebar
+    # compact/hidden
     QApplication.processEvents()
     assert not dash.sidebar_widget.isVisible()
 
@@ -796,7 +876,9 @@ def test_dashboard_secret_copy_marks_self_paste(mock_dashboard, monkeypatch):
 
 def test_dashboard_session_lock_auto_locks_vault(mock_dashboard, monkeypatch):
     dash = mock_dashboard
-    monkeypatch.setattr(VaultController, "is_unlocked", property(lambda self: True))
+    monkeypatch.setattr(
+        VaultController, "is_unlocked", property(lambda self: True)
+    )
     spy = MagicMock()
     monkeypatch.setattr(dash.vault_controller, "lock", spy)
 
@@ -819,7 +901,9 @@ def test_dashboard_toggle_visibility_locks_vault(mock_dashboard):
     assert dash.vault_controller.is_unlocked is False
 
 
-def test_vault_panel_activity_filter_restored_after_dashboard_hide_show(mock_dashboard):
+def test_vault_panel_activity_filter_restored_after_dashboard_hide_show(
+    mock_dashboard,
+):
     from PyQt6.QtCore import QEvent
     from PyQt6.QtGui import QKeyEvent
 
@@ -839,7 +923,9 @@ def test_vault_panel_activity_filter_restored_after_dashboard_hide_show(mock_das
     dash.vault_controller.touch = spy_touch
 
     # Send key press to search_box
-    key_ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a")
+    key_ev = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a"
+    )
     QApplication.sendEvent(dash.vault_panel.search_box, key_ev)
 
     spy_touch.assert_called()
@@ -898,7 +984,9 @@ def test_vault_copy_secret_ignored_by_watcher_integration(mock_dashboard):
 
     dash.watcher = ClipboardWatcher()
     captured = []
-    dash.watcher.new_text_captured.connect(lambda iid, text: captured.append(text))
+    dash.watcher.new_text_captured.connect(
+        lambda iid, text: captured.append(text)
+    )
     dash.watcher.start()
     QTest.qWait(600)
     captured.clear()
@@ -911,7 +999,9 @@ def test_vault_copy_secret_ignored_by_watcher_integration(mock_dashboard):
         QApplication.clipboard().setText(control_val)
         QTest.qWait(1500)
         if control_val not in captured:
-            pytest.skip(f"watcher never captured control text (captured={captured!r})")
+            pytest.skip(
+                f"watcher never captured control text (captured={captured!r})"
+            )
         dash.vault_controller.copy_secret(item_id)
         QTest.qWait(1500)
         assert secret_val not in captured
@@ -921,17 +1011,66 @@ def test_vault_copy_secret_ignored_by_watcher_integration(mock_dashboard):
 
 def test_dashboard_line_count_under_500():
     from pathlib import Path
+
     dash_file = Path(__file__).resolve().parents[1] / "ui" / "dashboard.py"
     line_count = len(dash_file.read_text(encoding="utf-8").splitlines())
-    assert line_count <= 500, f"ui/dashboard.py has {line_count} lines (must be <= 500)"
+    assert (
+        line_count <= 500
+    ), f"ui/dashboard.py has {line_count} lines (must be <= 500)"
 
 
 def test_dashboard_no_semicolon_chaining():
     import io
     import tokenize
     from pathlib import Path
+
     dash_file = Path(__file__).resolve().parents[1] / "ui" / "dashboard.py"
     content = dash_file.read_text(encoding="utf-8")
     tokens = tokenize.generate_tokens(io.StringIO(content).readline)
-    semicolons = [tok for tok in tokens if tok.type == tokenize.OP and tok.string == ";"]
-    assert len(semicolons) == 0, f"ui/dashboard.py has {len(semicolons)} semicolon-chained statements (E702)"
+    semicolons = [
+        tok for tok in tokens if tok.type == tokenize.OP and tok.string == ";"
+    ]
+    assert len(semicolons) == 0, (
+        "ui/dashboard.py has "
+        f"{len(semicolons)}"
+        " semicolon-chained statements (E702)"
+    )
+
+
+def test_review_and_save_backup_codes(
+    vault_ui_env, qapp, monkeypatch, tmp_path
+):
+    from pathlib import Path
+    from PyQt6.QtWidgets import QFileDialog, QPushButton
+
+    controller = vault_ui_env["controller"]
+    assert controller.unlock(vault_ui_env["password"])
+    panel = VaultPanel(controller)
+    path = tmp_path / "codes.txt"
+    path.write_text("Demo account\n1. 0001 2345\n2. AbCd1-234Ef")
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", lambda *a: (str(path), "")
+    )
+
+    def review(dialog):
+        dialog.show()
+        button = next(b for b in dialog.findChildren(QPushButton)
+                      if "Import 2FA" in b.text())
+        button.click()
+        assert controller.count() == 0
+        assert dialog.secret_input.toPlainText() == "0001 2345\nAbCd1-234Ef"
+        assert not button.isEnabled()
+        dialog.title_input.setText("Demo account backup codes")
+        dialog.save_btn.click()
+        return dialog.result()
+
+    monkeypatch.setattr(SecretDialog, "exec", review)
+    saved = panel._prompt_add_secret()
+    assert controller.reveal_secret(saved) == "0001 2345\nAbCd1-234Ef"
+    assert controller.list_secrets(category="note")[0].id == saved
+    assert "AbCd1-234Ef" in path.read_text()
+    assert QApplication.clipboard().text() == ""
+    for db_file in Path(vault_ui_env["vault_db"]).parent.glob("*.db*"):
+        assert b"AbCd1-234Ef" not in db_file.read_bytes()
+    controller.lock()
+    assert controller.reveal_secret(saved) is None

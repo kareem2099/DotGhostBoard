@@ -339,6 +339,10 @@ class DashboardCompatibilityMixin:
             return self.cards_view.visible_cards()
         return []
 
+    def _focus_search(self):
+        self.search_box.setFocus()
+        self.search_box.selectAll()
+
     def _set_card_focus(self, cards: list[ItemCard], new_idx: int):
         self.history_controller.set_card_focus(cards, new_idx)
 
@@ -348,7 +352,9 @@ class DashboardCompatibilityMixin:
         )
 
     def _enforce_history_limit(self):
-        limit = self._settings.get("max_history", 200)
+        from core.constants import HISTORY_MAX_ITEMS
+
+        limit = self._settings.get("max_history", HISTORY_MAX_ITEMS)
         self.history_controller.enforce_history_limit(limit)
 
     def _clean_captures(self):
@@ -366,9 +372,32 @@ class DashboardCompatibilityMixin:
     def _start_discovery(self):
         self.sync_controller.start_discovery(is_locked=self._is_locked())
 
-    def check_for_updates(self):
-        channel = self._settings.get("update_channel", "stable")
-        self.update_controller.check_for_updates(channel=channel)
+    def check_for_updates(self, channel: str | None = None):
+        target = channel or self._settings.get("update_channel", "stable")
+        self.update_controller.check_for_updates(channel=target)
+
+    def _apply_watcher_settings(self) -> None:
+        watcher = getattr(self, "watcher", None)
+        if not watcher:
+            return
+        watcher.set_monitor_primary(
+            self._settings.get("monitor_primary_selection", False)
+        )
+        watcher.set_sync_primary_to_clipboard(
+            self._settings.get("sync_primary_to_clipboard", True)
+        )
+        watcher.set_capture_sound_enabled(
+            self._settings.get("capture_sound_enabled", False)
+        )
+
+    def _on_update_channel_changed(self, prev_channel: str) -> None:
+        new_channel = self._settings.get("update_channel", "stable")
+        if new_channel == prev_channel:
+            return
+        self.update_controller.clear_pending()
+        if getattr(self, "topbar", None):
+            self.topbar.set_update_visible(False)
+        self.check_for_updates()
 
     def _on_update_found(self, update_info: dict, asset_url: str):
         self.topbar.set_update_visible(True)
@@ -381,7 +410,8 @@ class DashboardCompatibilityMixin:
 
             tray.show_message(
                 "DotGhostBoard — Update available",
-                "A new version is available. Open to review the release details.",
+                "A new version is available. "
+                "Open to review the release details.",
                 timeout=5000,
                 category="updates",
                 action_label="View update",
@@ -477,11 +507,8 @@ class DashboardCompatibilityMixin:
 
     def _on_sync_received(self, item_id: int, text: str):
         self._on_sync_item_received(item_id, text)
-        if len(text) > 40:
-            msg = f"📥 Synced from peer: {text[:40]}..."
-        else:
-            msg = f"📥 Synced: {text}"
-        self.statusBar().showMessage(msg)
+        # Never show the synced text itself, which may be private.
+        self.statusBar().showMessage("📥 Item synced from a paired device")
 
     def _on_spotlight_item_selected(self, item: dict):
         item_id = item.get("id")
@@ -494,13 +521,19 @@ class DashboardCompatibilityMixin:
             self.security_controller.reset_auto_lock(minutes)
 
     def _set_stealth(self, enable: bool) -> None:
-        geo = self.geometry()
         tool_flag = Qt.WindowType.Tool
-        if enable:
-            flags = self.windowFlags() | tool_flag
-        else:
-            flags = self.windowFlags() & ~tool_flag
+        is_stealth = (self.windowFlags() & tool_flag) == tool_flag
+        if is_stealth == bool(enable):
+            return
+        was_visible = self.isVisible() and not self._is_locked()
+        geo = self.geometry()
+        base_flags = self.windowFlags() & ~Qt.WindowType.WindowType_Mask
+        flags = (
+            base_flags | tool_flag
+            if enable
+            else base_flags | Qt.WindowType.Window
+        )
         self.setWindowFlags(flags)
-        self.resize(400 if enable else 750, self.height())
-        self.show()
+        if was_visible:
+            self.show()
         self.setGeometry(geo)

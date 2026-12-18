@@ -35,7 +35,9 @@ class BulkToolbar(QObject):
 
     def __init__(self, parent=None, parent_widget: QWidget | None = None):
         super().__init__(parent)
-        self._parent_widget = parent_widget or (parent if isinstance(parent, QWidget) else None)
+        self._parent_widget = parent_widget or (
+            parent if isinstance(parent, QWidget) else None
+        )
         self._build_ui()
 
     def _build_ui(self):

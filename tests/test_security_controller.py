@@ -26,6 +26,7 @@ def fake_sec_service():
         service._is_locked = True
         service.active_key = None
         service._active_key = None
+
     service.lock.side_effect = lock_side_effect
 
     return service
@@ -52,12 +53,16 @@ def test_lock_state_signal(qapp, fake_sec_service):
 
 def test_secret_copy_when_unlocked(qapp, fake_sec_service):
     fake_sec_service.is_locked = False
-    fake_sec_service.decrypt_clip_for_view.return_value = "decrypted_secret_data"
+    fake_sec_service.decrypt_clip_for_view.return_value = (
+        "decrypted_secret_data"
+    )
 
     controller = SecurityController(service=fake_sec_service)
 
     payloads = []
-    controller.copy_payload_ready.connect(lambda item_id, payload: payloads.append((item_id, payload)))
+    controller.copy_payload_ready.connect(
+        lambda item_id, payload: payloads.append((item_id, payload))
+    )
 
     item_data = {"id": 99, "content": "ciphertext", "is_secret": 1}
     controller.handle_secret_copy(99, item_data)
@@ -73,7 +78,9 @@ def test_secret_copy_when_locked_prompt_accept(qapp, fake_sec_service):
     controller = SecurityController(service=fake_sec_service)
 
     payloads = []
-    controller.copy_payload_ready.connect(lambda item_id, payload: payloads.append((item_id, payload)))
+    controller.copy_payload_ready.connect(
+        lambda item_id, payload: payloads.append((item_id, payload))
+    )
 
     mock_dialog = MagicMock()
     mock_dialog.exec.return_value = QDialog.DialogCode.Accepted
@@ -82,14 +89,24 @@ def test_secret_copy_when_locked_prompt_accept(qapp, fake_sec_service):
     def unlock_action(key):
         fake_sec_service.is_locked = False
         fake_sec_service.active_key = key
+
     controller.set_active_key = MagicMock(side_effect=unlock_action)
 
-    fake_sec_service.decrypt_clip_for_view.return_value = "unlocked_secret_text"
+    fake_sec_service.decrypt_clip_for_view.return_value = (
+        "unlocked_secret_text"
+    )
 
-    with patch("ui.controllers.security_controller.LockScreen", return_value=mock_dialog):
-        controller.handle_secret_copy(101, {"id": 101, "content": "enc", "is_secret": 1})
+    with patch(
+        "ui.controllers.security_controller.LockScreen",
+        return_value=mock_dialog,
+    ):
+        controller.handle_secret_copy(
+            101, {"id": 101, "content": "enc", "is_secret": 1}
+        )
 
-    controller.set_active_key.assert_called_once_with(b"valid_key_32_bytes_long_1234567")
+    controller.set_active_key.assert_called_once_with(
+        b"valid_key_32_bytes_long_1234567"
+    )
     assert len(payloads) == 1
     assert payloads[0][1]["content"] == "unlocked_secret_text"
 
@@ -100,14 +117,23 @@ def test_secret_copy_when_locked_prompt_reject(qapp, fake_sec_service):
 
     payloads = []
     failures = []
-    controller.copy_payload_ready.connect(lambda item_id, payload: payloads.append((item_id, payload)))
-    controller.secret_copy_failed.connect(lambda item_id, reason: failures.append((item_id, reason)))
+    controller.copy_payload_ready.connect(
+        lambda item_id, payload: payloads.append((item_id, payload))
+    )
+    controller.secret_copy_failed.connect(
+        lambda item_id, reason: failures.append((item_id, reason))
+    )
 
     mock_dialog = MagicMock()
     mock_dialog.exec.return_value = QDialog.DialogCode.Rejected
 
-    with patch("ui.controllers.security_controller.LockScreen", return_value=mock_dialog):
-        controller.handle_secret_copy(102, {"id": 102, "content": "enc", "is_secret": 1})
+    with patch(
+        "ui.controllers.security_controller.LockScreen",
+        return_value=mock_dialog,
+    ):
+        controller.handle_secret_copy(
+            102, {"id": 102, "content": "enc", "is_secret": 1}
+        )
 
     assert len(payloads) == 0
     assert len(failures) == 1

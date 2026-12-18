@@ -6,8 +6,6 @@ Unit tests for v1.5.5 Polish features:
 - _format_time() relative timestamps
 """
 
-import os
-import pytest
 from datetime import datetime, timedelta
 
 from core import storage
@@ -20,7 +18,7 @@ def test_reset_copy_count(tmp_path):
     storage.init_db()
 
     item_id = storage.add_item("text", "Hello test reset")
-    count1 = storage.increment_copy_count(item_id)
+    storage.increment_copy_count(item_id)
     count2 = storage.increment_copy_count(item_id)
     assert count2 >= 2
 
@@ -45,7 +43,6 @@ def test_get_today_stats(tmp_path):
     assert stats["total_today"] == 2
     assert stats["total_pinned"] == 1
     assert stats["top_copied_count"] >= 2
-
 
 
 def test_relative_time_formatting():
@@ -85,8 +82,9 @@ def test_copy_count_badge_state():
     assert "🔥" not in text
 
 
-def test_watcher_self_paste_no_recapture():
+def test_watcher_self_paste_no_recapture(qapp):
     from core.watcher import ClipboardWatcher
+
     watcher = ClipboardWatcher()
     watcher.mark_self_paste()
     assert watcher._is_self_paste is True
@@ -100,14 +98,18 @@ def test_image_deduplication_via_hash(tmp_path):
     # Create two different PNG files with identical byte content
     img1 = tmp_path / "img1.png"
     img2 = tmp_path / "img2.png"
-    img_data = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4"
+    img_data = (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+        b"\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4"
+    )
     img1.write_bytes(img_data)
     img2.write_bytes(img_data)
 
     id1 = storage.add_item("image", str(img1), preview=str(img1))
     id2 = storage.add_item("image", str(img2), preview=str(img2))
 
-    # Second insert should detect duplicate hash, return same ID, and remove img2
+    # Second insert should detect duplicate hash, return same ID, and remove
+    # img2
     assert id1 == id2
     assert not img2.exists()
 
@@ -131,8 +133,9 @@ def test_today_stats_excludes_old_and_secret_items(tmp_path):
 
     with storage._db() as conn:
         conn.execute(
-            "UPDATE clipboard_items SET copy_count = 100, is_secret = 1 WHERE id = ?",
-            (secret_id,)
+            "UPDATE clipboard_items SET copy_count = 100, is_secret = 1 "
+            "WHERE id = ?",
+            (secret_id,),
         )
         conn.execute(
             """
@@ -140,12 +143,10 @@ def test_today_stats_excludes_old_and_secret_items(tmp_path):
             SET copy_count = 200, created_at = ?, updated_at = ?
             WHERE id = ?
             """,
-            (old_date, old_date, old_id)
+            (old_date, old_date, old_id),
         )
 
     stats = storage.get_today_stats()
 
     assert stats["top_copied_preview"] == "Public today"
     assert stats["top_copied_count"] == 3
-
-

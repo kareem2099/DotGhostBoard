@@ -1,0 +1,368 @@
+{
+  "format": 1,
+  "samples": [
+    {
+      "text": "",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "hello world",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "مرحبا بالعالم",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "-----BEGIN RSA PRIVATE KEY-----",
+      "secret_type": "ssh_or_pem_private_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "-----BEGIN PRIVATE KEY-----\nabc",
+      "secret_type": "ssh_or_pem_private_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "ghp_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "secret_type": "github_token",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "github_pat_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_a_",
+      "secret_type": "github_fine_grained_pat",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "AKIAABCD1234ABCD1234",
+      "secret_type": "aws_access_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "aws_secret_access_key = 'aB3/aB3/aB3/aB3/aB3/aB3/aB3/aB3/aB3/aB3/'",
+      "secret_type": "aws_secret_key",
+      "tags": [
+        "#path"
+      ]
+    },
+    {
+      "text": "xoxb-1234567890abcdef",
+      "secret_type": "slack_token",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "AIzaa1B2ca1B2ca1B2ca1B2ca1B2ca1B2ca1B2c",
+      "secret_type": "google_api_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "sk-abc123abc123abc123abc123abc123",
+      "secret_type": "ai_api_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "sk-ant-abc123abc123abc123abc123abc123",
+      "secret_type": "ai_api_key",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.abcdefghijklmnop",
+      "secret_type": "jwt_token",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "api_key = 'abcdefghijklmnopqrstuvwx'",
+      "secret_type": "generic_api_secret",
+      "tags": []
+    },
+    {
+      "text": "password=Hunter2Example",
+      "secret_type": "password_assignment",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "PASSWORD: \"s3cretValue!\"",
+      "secret_type": "password_assignment",
+      "tags": []
+    },
+    {
+      "text": "password = changeme",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "password: at least 8 characters",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "password=/etc/passwd/file1",
+      "secret_type": null,
+      "tags": [
+        "#path",
+        "#secret"
+      ]
+    },
+    {
+      "text": "password=${DB_PASSWORD}",
+      "secret_type": "high_entropy_password",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "password=getPass123()",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "MY_PASSWORD=ALL_CAPS_1",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "Tr0ub4dor&3x!Example",
+      "secret_type": "high_entropy_password",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "P@ssw0rd#Example9",
+      "secret_type": "high_entropy_password",
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "P@ssw0rd#Example9 another",
+      "secret_type": "high_entropy_password",
+      "tags": []
+    },
+    {
+      "text": "one two three P@ssw0rd#Example9",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "justlowercaseletters",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "NoSymbolsHere12345",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "short!A1",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "kebab-case-identifier",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "snake_case_identifier_1",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "2030-01-02T03:04:05!Aa",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "AA:BB:CC:DD:EE:FF",
+      "secret_type": null,
+      "tags": [
+        "#ip",
+        "#secret"
+      ]
+    },
+    {
+      "text": "example.com!Aa1234",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "https://example.com/path!Aa1",
+      "secret_type": null,
+      "tags": [
+        "#link",
+        "#secret"
+      ]
+    },
+    {
+      "text": "/usr/local/bin!Aa1234",
+      "secret_type": null,
+      "tags": [
+        "#path",
+        "#secret"
+      ]
+    },
+    {
+      "text": "550e8400-e29b-41d4-a716-446655440000",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "d41d8cd98f00b204e9800998ecf8427e",
+      "secret_type": null,
+      "tags": [
+        "#hash",
+        "#secret"
+      ]
+    },
+    {
+      "text": "person@example.com",
+      "secret_type": null,
+      "tags": [
+        "#email",
+        "#secret"
+      ]
+    },
+    {
+      "text": "main.py:42",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "call(argument)!Aa12345",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "see https://example.com/a and person@example.com",
+      "secret_type": null,
+      "tags": [
+        "#link",
+        "#email"
+      ]
+    },
+    {
+      "text": "server at 192.168.1.10 and 2001:0db8:85a3:0000:8a2e:0370:7334",
+      "secret_type": null,
+      "tags": [
+        "#ip"
+      ]
+    },
+    {
+      "text": "/home/user/project/file.txt",
+      "secret_type": null,
+      "tags": [
+        "#path",
+        "#secret"
+      ]
+    },
+    {
+      "text": "C:\\Users\\Example\\file.txt",
+      "secret_type": null,
+      "tags": [
+        "#path",
+        "#secret"
+      ]
+    },
+    {
+      "text": "{\"key\": \"value\", \"list\": [1, 2]}",
+      "secret_type": null,
+      "tags": [
+        "#json"
+      ]
+    },
+    {
+      "text": "[1, 2, 3]",
+      "secret_type": null,
+      "tags": [
+        "#json"
+      ]
+    },
+    {
+      "text": "{not json}",
+      "secret_type": null,
+      "tags": []
+    },
+    {
+      "text": "def main():\n    return compute_the_value(1, 2, 3)\n",
+      "secret_type": null,
+      "tags": [
+        "#code"
+      ]
+    },
+    {
+      "text": "function run() {\n  const value = compute();\n  return value;\n}",
+      "secret_type": null,
+      "tags": [
+        "#code"
+      ]
+    },
+    {
+      "text": "aB3xY9qZ7mN2pL5kW8vR4tH6",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    },
+    {
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx!A1",
+      "secret_type": null,
+      "tags": [
+        "#secret"
+      ]
+    }
+  ]
+}

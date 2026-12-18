@@ -11,8 +11,8 @@
   "app_filter_list": [],
   "api_enabled": true,
   "api_port": 9091,
-  "api_token": "b672ffb66198a11d652096412433e19a",
-  "node_id": "8fe082f59057a22b",
+  "api_token": "placeholder-local-test-token",
+  "node_id": "test-node-2",
   "device_name": "Ghost-Receiver",
   "auto_update_check": true
 }

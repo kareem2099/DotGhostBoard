@@ -1,4 +1,5 @@
-"""One authentication opens Dashboard and Vault, with independent Vault auto-lock."""
+"""One authentication opens Dashboard and Vault, with independent Vault
+auto-lock."""
 
 from unittest.mock import MagicMock
 
@@ -16,7 +17,8 @@ from ui.vault.send_to_vault import attach_send_to_vault
 from ui.widgets.secret_toast import SecretDetectedToast
 
 PASSWORD = "UnifiedUnlockMaster123!"
-KNOWN_SECRET = "simple"  # Must be protected even though heuristics do not flag it.
+# Must be protected even though heuristics do not flag it.
+KNOWN_SECRET = "simple"
 
 
 def seed_locked_vault(dash):
@@ -27,7 +29,10 @@ def seed_locked_vault(dash):
     seed.lock()
     dash.security_controller.lock()
     assert not dash.vault_controller.is_unlocked
-    assert dash.security_service.vault.match_clipboard_secret(KNOWN_SECRET) is None
+    assert (
+        dash.security_service.vault.match_clipboard_secret(KNOWN_SECRET)
+        is None
+    )
     return item_id
 
 
@@ -38,7 +43,9 @@ def submit_password(dialog):
 
 
 @pytest.mark.parametrize("timeout", [0, 5, 30, 60])
-def test_startup_key_opens_existing_vault_and_starts_idle_timer(mock_dashboard, monkeypatch, timeout):
+def test_startup_key_opens_existing_vault_and_starts_idle_timer(
+    mock_dashboard, monkeypatch, timeout
+):
     item_id = seed_locked_vault(mock_dashboard)
     lock = LockScreen(setup=False)
     submit_password(lock)
@@ -48,44 +55,66 @@ def test_startup_key_opens_existing_vault_and_starts_idle_timer(mock_dashboard, 
     settings = dict(mock_dashboard._settings, auto_lock_minutes=timeout)
     monkeypatch.setattr("ui.dashboard.load_settings", lambda: settings)
 
-    # Same handoff used by main.py, with a fresh service and no password in Dashboard.
+    # Same handoff used by main.py, with a fresh service and no password in
+    # Dashboard.
     window = Dashboard(active_key=lock.get_key())
     try:
         assert not window._is_locked()
         assert window.vault_controller.is_unlocked
-        assert window.vault_controller.service.get_secret(item_id) == KNOWN_SECRET
+        assert (
+            window.vault_controller.service.get_secret(item_id) == KNOWN_SECRET
+        )
         assert window.vault_panel.badge_lbl.property("unlocked") == "true"
         assert window.vault_controller._idle_timer.isActive()
-        assert window.vault_controller._idle_timer.interval() == VAULT_IDLE_TIMEOUT_SECONDS * 1000
-        assert window.vault_panel.isHidden()  # No drawer needs to be opened to initialize it.
-        assert window.security_controller.auto_lock_timer.isActive() is (timeout > 0)
+        assert (
+            window.vault_controller._idle_timer.interval()
+            == VAULT_IDLE_TIMEOUT_SECONDS * 1000
+        )
+        # No drawer needs to be opened to initialize it.
+        assert window.vault_panel.isHidden()
+        assert window.security_controller.auto_lock_timer.isActive() is (
+            timeout > 0
+        )
         if timeout:
-            assert window.security_controller.auto_lock_timer.interval() == timeout * 60_000
+            assert (
+                window.security_controller.auto_lock_timer.interval()
+                == timeout * 60_000
+            )
     finally:
         window.close()
         window.deleteLater()
 
 
 @pytest.mark.parametrize("primary", [False, True])
-def test_one_password_unlocks_both_before_capture_and_preserves_vault_auto_lock(
-    mock_dashboard, monkeypatch, primary,
+def test_one_password_opens_both_and_preserves_vault_idle_lock(
+    mock_dashboard,
+    monkeypatch,
+    primary,
 ):
     dash = mock_dashboard
     seed_locked_vault(dash)
-    dash._startup_locked = True  # Also exercise background/autostart authentication.
+    # Also exercise background/autostart authentication.
+    dash._startup_locked = True
     dash._settings["detect_passwords"] = False
     backend = MagicMock()
     dash.watcher = ClipboardWatcher(backend=backend)
-    dash.watcher.new_text_captured.connect(dash.history_controller.on_text_captured)
+    dash.watcher.new_text_captured.connect(
+        dash.history_controller.on_text_captured
+    )
     captured, candidates = [], []
-    dash.watcher.new_text_captured.connect(lambda iid, text: captured.append(text))
+    dash.watcher.new_text_captured.connect(
+        lambda iid, text: captured.append(text)
+    )
     dash.watcher.secret_candidate_detected.connect(candidates.append)
     attach_send_to_vault(dash)
     starts = []
-    backend.start.side_effect = lambda: starts.append((
-        not dash._is_locked(), dash.vault_controller.is_unlocked,
-        dash.security_service.vault.match_clipboard_secret(KNOWN_SECRET),
-    ))
+    backend.start.side_effect = lambda: starts.append(
+        (
+            not dash._is_locked(),
+            dash.vault_controller.is_unlocked,
+            dash.security_service.vault.match_clipboard_secret(KNOWN_SECRET),
+        )
+    )
     dialogs = []
 
     def authenticate(dialog):
@@ -101,30 +130,41 @@ def test_one_password_unlocks_both_before_capture_and_preserves_vault_auto_lock(
 
     source = "primary_selection" if primary else None
     text = "Ordinary text copied immediately after DotGhostBoard unlock"
-    dash.watcher._on_clipboard_event(ClipboardEvent("text", text, source_app=source))
+    dash.watcher._on_clipboard_event(
+        ClipboardEvent("text", text, source_app=source)
+    )
     item = storage.get_item_by_content(text)
     assert item is not None and item["id"] in dash.history_controller.cards
-    dash.watcher._on_clipboard_event(ClipboardEvent("text", KNOWN_SECRET, source_app=source))
+    dash.watcher._on_clipboard_event(
+        ClipboardEvent("text", KNOWN_SECRET, source_app=source)
+    )
     assert storage.get_item_by_content(KNOWN_SECRET) is None
-    assert captured == [text]  # The outbound sync signal never includes the secret.
+    # The outbound sync signal never includes the secret.
+    assert captured == [text]
     assert candidates == []
     assert dash.findChild(SecretDetectedToast) is None
 
-    # Vault expires independently; Dashboard stays usable and recognition survives.
+    # Vault expires independently; Dashboard stays usable and recognition
+    # survives.
     dash.vault_controller._idle_timer.timeout.emit()
     assert not dash.vault_controller.is_unlocked
     assert dash.security_service.vault._vault_dek is None
     assert not dash.vault_controller._idle_timer.isActive()
     assert dash.vault_panel.badge_lbl.property("unlocked") == "false"
     assert not dash._is_locked()
-    dash.watcher._on_clipboard_event(ClipboardEvent("text", KNOWN_SECRET, source_app=source))
+    dash.watcher._on_clipboard_event(
+        ClipboardEvent("text", KNOWN_SECRET, source_app=source)
+    )
     after_lock = "Ordinary note after the Vault idle timeout"
-    dash.watcher._on_clipboard_event(ClipboardEvent("text", after_lock, source_app=source))
+    dash.watcher._on_clipboard_event(
+        ClipboardEvent("text", after_lock, source_app=source)
+    )
     assert storage.get_item_by_content(KNOWN_SECRET) is None
     assert storage.get_item_by_content(after_lock) is not None
     assert captured == [text, after_lock]
 
-    # Locking/re-authenticating the whole app opens both again with one password.
+    # Locking/re-authenticating the whole app opens both again with one
+    # password.
     dash.security_controller.lock()
     assert dash.security_service.active_key is None
     assert dash._is_locked()
@@ -134,7 +174,9 @@ def test_one_password_unlocks_both_before_capture_and_preserves_vault_auto_lock(
     assert dash.vault_controller._idle_timer.isActive()
 
 
-def test_session_lock_stops_vault_timers_and_scrubs_revealed_ui(mock_dashboard, monkeypatch):
+def test_session_lock_stops_vault_timers_and_scrubs_revealed_ui(
+    mock_dashboard, monkeypatch
+):
     dash = mock_dashboard
     item_id = seed_locked_vault(dash)
     monkeypatch.setattr(LockScreen, "exec", submit_password)
@@ -157,7 +199,9 @@ def test_session_lock_stops_vault_timers_and_scrubs_revealed_ui(mock_dashboard, 
     assert dash.vault_panel.badge_lbl.property("unlocked") == "false"
 
 
-def test_wrong_or_cancelled_authentication_does_not_open_either(mock_dashboard, monkeypatch):
+def test_wrong_or_cancelled_authentication_does_not_open_either(
+    mock_dashboard, monkeypatch
+):
     dash = mock_dashboard
     seed_locked_vault(dash)
 
@@ -169,20 +213,28 @@ def test_wrong_or_cancelled_authentication_does_not_open_either(mock_dashboard, 
 
     monkeypatch.setattr(LockScreen, "exec", wrong_password)
     assert not dash._show_lock_screen(show_dashboard=False)
-    monkeypatch.setattr(LockScreen, "exec", lambda dialog: QDialog.DialogCode.Rejected)
+    monkeypatch.setattr(
+        LockScreen, "exec", lambda dialog: QDialog.DialogCode.Rejected
+    )
     assert not dash._show_lock_screen(show_dashboard=False)
     assert dash._is_locked() and not dash.vault_controller.is_unlocked
     assert not dash.vault_controller._idle_timer.isActive()
     assert dash.security_service.active_key is None
 
 
-def test_failed_vault_unwrap_does_not_publish_an_unlocked_dashboard(mock_dashboard, monkeypatch):
+def test_failed_vault_unwrap_does_not_publish_an_unlocked_dashboard(
+    mock_dashboard, monkeypatch
+):
     dash = mock_dashboard
     seed_locked_vault(dash)
-    dash.security_service.vault._repo.set_metadata("wrapped_dek", "corrupted-envelope")
+    dash.security_service.vault._repo.set_metadata(
+        "wrapped_dek", "corrupted-envelope"
+    )
     monkeypatch.setattr(LockScreen, "exec", submit_password)
     warning = MagicMock()
-    monkeypatch.setattr("ui.controllers.security_controller.QMessageBox.warning", warning)
+    monkeypatch.setattr(
+        "ui.controllers.security_controller.QMessageBox.warning", warning
+    )
     states = []
     dash.security_controller.lock_state_changed.connect(states.append)
 
@@ -196,8 +248,12 @@ def test_failed_vault_unwrap_does_not_publish_an_unlocked_dashboard(mock_dashboa
     assert "has not been reset or deleted" in warning.call_args.args[2]
 
 
-@pytest.mark.parametrize("corruption", ["corrupt-envelope", None, "invalid-dek"])
-def test_startup_reports_vault_key_failure_without_resetting_data(mock_dashboard, monkeypatch, corruption):
+@pytest.mark.parametrize(
+    "corruption", ["corrupt-envelope", None, "invalid-dek"]
+)
+def test_startup_reports_vault_key_failure_without_resetting_data(
+    mock_dashboard, monkeypatch, corruption
+):
     import base64
     from main import _create_dashboard
     from core.security.vault import VaultRepository
@@ -219,7 +275,12 @@ def test_startup_reports_vault_key_failure_without_resetting_data(mock_dashboard
     create_ui = MagicMock()
     monkeypatch.setattr(Dashboard, "_build_ui", create_ui)
 
-    assert _create_dashboard(startup_locked=False, active_key=crypto.derive_key(PASSWORD)) is None
+    assert (
+        _create_dashboard(
+            startup_locked=False, active_key=crypto.derive_key(PASSWORD)
+        )
+        is None
+    )
 
     create_ui.assert_not_called()
     message.assert_called_once()
@@ -228,22 +289,25 @@ def test_startup_reports_vault_key_failure_without_resetting_data(mock_dashboard
     assert [(item.id, item.ciphertext) for item in repo.list_items()] == before
 
 
-def test_dashboard_idle_lock_resets_while_typing_in_search(mock_dashboard, monkeypatch):
+def test_dashboard_idle_lock_resets_while_typing_in_search(
+    mock_dashboard, monkeypatch
+):
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
 
     dash = mock_dashboard
     seed_locked_vault(dash)
-    dash._settings['auto_lock_minutes'] = 5
-    monkeypatch.setattr(LockScreen, 'exec', submit_password)
+    dash._settings["auto_lock_minutes"] = 5
+    monkeypatch.setattr(LockScreen, "exec", submit_password)
     assert dash._show_lock_screen(show_dashboard=False)
     timer = dash.security_controller.auto_lock_timer
-    timer.start(10_000)  # Simulate an almost-expired idle period without sleeping.
+    # Simulate an almost-expired idle period without sleeping.
+    timer.start(10_000)
     QTest.keyClick(dash.search_box, Qt.Key.Key_A)
     assert timer.isActive() and timer.remainingTime() > 200_000
-    assert dash.search_box.text() == 'a'
+    assert dash.search_box.text() == "a"
 
-    dash._settings['auto_lock_minutes'] = 0
+    dash._settings["auto_lock_minutes"] = 0
     dash._reset_auto_lock()
     assert not timer.isActive()
     assert dash.vault_controller._idle_timer.isActive()

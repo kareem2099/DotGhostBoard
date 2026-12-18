@@ -14,14 +14,19 @@ from __future__ import annotations
 import os
 from PyQt6.QtWidgets import (
     QApplication,
-    QDialog, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QFrame,
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QFrame,
 )
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QKeyEvent
 
 from core.crypto import (
-    derive_key, verify_password,
+    derive_key,
+    verify_password,
     save_master_password,
 )
 from ui.widgets.password_input import PasswordInputWidget
@@ -35,7 +40,7 @@ class LockScreen(QDialog):
     derived AES key for this session.
     """
 
-    MAX_ATTEMPTS = 5   # Log warning after this many failures (no hard lockout)
+    MAX_ATTEMPTS = 5  # Log warning after this many failures (no hard lockout)
 
     def __init__(self, parent=None, *, setup: bool = False) -> None:
         super().__init__(parent)
@@ -59,7 +64,7 @@ class LockScreen(QDialog):
         # Auto-focus password field after widget is shown
         QTimer.singleShot(80, self.pw_input.setFocus)
 
-    # ── UI ────────────────────────────────────────────────────────────────────
+    # ── UI ──────────────────────────────────────────────────────────────────
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -71,7 +76,9 @@ class LockScreen(QDialog):
         title.setObjectName("LockTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        subtitle_text = "Set Master Password" if self._setup else "🔒  Session Locked"
+        subtitle_text = (
+            "Set Master Password" if self._setup else "🔒  Session Locked"
+        )
         subtitle = QLabel(subtitle_text)
         subtitle.setObjectName("LockSubtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -81,11 +88,15 @@ class LockScreen(QDialog):
         divider.setObjectName("LockDivider")
 
         # ── Password input ──
-        self.pw_input = PasswordInputWidget(placeholder="Enter master password…", parent=self)
+        self.pw_input = PasswordInputWidget(
+            placeholder="Enter master password…", parent=self
+        )
         self.pw_input.returnPressed.connect(self._on_submit)
 
         # ── Confirm input (setup only) ──
-        self.confirm_input = PasswordInputWidget(placeholder="Confirm password…", parent=self)
+        self.confirm_input = PasswordInputWidget(
+            placeholder="Confirm password…", parent=self
+        )
         self.confirm_input.returnPressed.connect(self._on_submit)
         self.confirm_input.setVisible(self._setup)
 
@@ -118,27 +129,32 @@ class LockScreen(QDialog):
         root.addStretch()
         root.addLayout(btn_row)
         if not self._setup:
-            recovery_btn = QPushButton('Restore from backup…')
+            recovery_btn = QPushButton("Restore from backup…")
             recovery_btn.clicked.connect(self._open_recovery)
             root.addWidget(recovery_btn)
 
     def _open_recovery(self):
         from ui.vault.recovery_dialog import RecoveryDialog
+
         dialog = RecoveryDialog(parent=self)
         try:
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 if dialog.opened_new_profile:
                     self.reject()
                 else:
-                    self._show_error('Vault restored. Sign in with your Dashboard password.')
+                    self._show_error(
+                        "Vault restored. Sign in with your Dashboard password."
+                    )
         finally:
             dialog.deleteLater()
 
     def _apply_style(self) -> None:
-        """Apply theme from ui/ghost.qss if not already active on the application."""
+        """Apply theme from ui/ghost.qss if not already active on the
+        application."""
         app = QApplication.instance()
         if not self.styleSheet() and not (app and app.styleSheet()):
             from core.paths import resource_path
+
             qss_file = resource_path("ui", "ghost.qss")
             if os.path.exists(qss_file):
                 try:
@@ -147,7 +163,7 @@ class LockScreen(QDialog):
                 except OSError:
                     pass
 
-    # ── Logic ─────────────────────────────────────────────────────────────────
+    # ── Logic ───────────────────────────────────────────────────────────────
 
     def _on_submit(self) -> None:
         password = self.pw_input.text()
@@ -192,11 +208,18 @@ class LockScreen(QDialog):
 
             msg = "Incorrect password."
             if self._attempts >= 3:
-                msg += f"  ({self._attempts} failed attempt{'s' if self._attempts > 1 else ''})"
+                msg += (
+                    "  ("
+                    f"{self._attempts}"
+                    " failed attempt"
+                    f"{('s' if self._attempts > 1 else '')}"
+                    ")"
+                )
             self._show_error(msg)
 
             if self._attempts >= self.MAX_ATTEMPTS:
                 import logging
+
                 logging.getLogger(__name__).warning(
                     "[LockScreen] %d failed unlock attempts", self._attempts
                 )
@@ -209,14 +232,15 @@ class LockScreen(QDialog):
         self.confirm_input.clear()
         super().accept()
 
-    # ── Public helpers ────────────────────────────────────────────────────────
+    # ── Public helpers ──────────────────────────────────────────────────────
 
     def get_key(self) -> bytes | None:
         """
         Returns the derived AES-256 key if unlock/setup succeeded.
         None if dialog was cancelled or not yet accepted.
         """
-        return self._key
+        key, self._key = self._key, None
+        return key
 
     # ── Escape cannot close a lock screen ────────────────────────────────────
 
@@ -224,7 +248,7 @@ class LockScreen(QDialog):
         if event.key() != Qt.Key.Key_Escape:
             super().keyPressEvent(event)
 
-    def closeEvent(self, event) -> None:   # type: ignore[override]
+    def closeEvent(self, event) -> None:  # type: ignore[override]
         # Prevent closing via window manager if no key was obtained
         if self._key is None:
             event.ignore()

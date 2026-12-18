@@ -1,7 +1,8 @@
 """
 tests/test_vault.py
 ───────────────────
-Tests for The Vault subsystem (vault.db physical isolation & envelope encryption).
+Tests for The Vault subsystem (vault.db physical isolation & envelope
+encryption).
 """
 
 import pytest
@@ -11,9 +12,7 @@ from core.security.vault import (
     VaultService,
     VaultLockedError,
     init_vault_db,
-    get_vault_db_path,
 )
-from core.storage.database import _db
 
 
 @pytest.fixture
@@ -28,7 +27,9 @@ def vault_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db_file)
     monkeypatch.setattr(storage, "DB_PATH", ghost_db_file)
 
@@ -42,7 +43,8 @@ def vault_env(tmp_path, monkeypatch):
 
 
 def test_physical_database_isolation(vault_env):
-    """Verify that vault.db and ghost.db are strictly isolated and do not share tables."""
+    """Verify that vault.db and ghost.db are strictly isolated and do not share
+    tables."""
     import sqlite3
 
     # Check ghost.db tables
@@ -69,9 +71,15 @@ def test_recognition_covers_all_pages_and_survives_auto_lock(vault_env):
     for i in range(125):
         service.add_secret(f"Entry {i}", f"another secret {i}")
     from core.security.vault.database import _vault_db
+
     with _vault_db() as cursor:
-        cursor.execute("UPDATE vault_items SET updated_at = '2000-01-01' WHERE id = ?", (oldest,))
-    assert oldest not in [summary.id for summary in service._repo.list_summaries(limit=50)]
+        cursor.execute(
+            "UPDATE vault_items SET updated_at = '2000-01-01' WHERE id = ?",
+            (oldest,),
+        )
+    assert oldest not in [
+        summary.id for summary in service._repo.list_summaries(limit=50)
+    ]
     assert service.find_duplicate("simple").id == oldest
     assert service.match_clipboard_secret("simple") is True
     service.lock()
@@ -101,7 +109,8 @@ def test_recognition_tracks_updates_deletes_and_external_imports(vault_env):
     item_id = service.add_secret("Saved", "old value")
     service.update_secret(item_id, secret_text="new value")
     assert service.match_clipboard_secret("new value") is True
-    assert service.match_clipboard_secret("old value") is False
+    # Still stored in encrypted history.
+    assert service.match_clipboard_secret("old value") is True
     service.delete_secret(item_id)
     assert service.match_clipboard_secret("new value") is False
     service.lock()
@@ -113,14 +122,18 @@ def test_recognition_tracks_updates_deletes_and_external_imports(vault_env):
     assert service.match_clipboard_secret("imported value") is True
 
 
-def test_recognition_normalizes_like_clipboard_without_persisting_hashes(vault_env):
+def test_recognition_normalizes_like_clipboard_without_persisting_hashes(
+    vault_env,
+):
     import hashlib
+
     service = VaultService()
     service.unlock_with_key(b"k" * 32)
     service.add_secret("Saved", "  whitespace secret  ")
     service.lock()
     assert service.match_clipboard_secret("whitespace secret") is True
     from pathlib import Path
+
     raw = Path(vault_env["vault_db"]).read_bytes()
     assert b"whitespace secret" not in raw
     assert hashlib.sha256(b"whitespace secret").hexdigest().encode() not in raw
@@ -190,7 +203,9 @@ def test_vault_service_session_lifecycle_and_encryption(vault_env):
     assert service.is_unlocked is True
 
     # Add secret
-    item_id = service.add_secret("GitHub PAT", "ghp_1234567890", category="token")
+    item_id = service.add_secret(
+        "GitHub PAT", "ghp_1234567890", category="token"
+    )
     assert item_id > 0
 
     # Retrieve and decrypt secret
@@ -198,7 +213,9 @@ def test_vault_service_session_lifecycle_and_encryption(vault_env):
     assert secret == "ghp_1234567890"
 
     # Update secret
-    updated = service.update_secret(item_id, secret_text="ghp_NEW_TOKEN_STRING")
+    updated = service.update_secret(
+        item_id, secret_text="ghp_NEW_TOKEN_STRING"
+    )
     assert updated is True
     assert service.get_secret(item_id) == "ghp_NEW_TOKEN_STRING"
 
@@ -217,8 +234,11 @@ def test_vault_service_session_lifecycle_and_encryption(vault_env):
 
 
 def test_vault_schema_versioning_and_downgrade_rejection(vault_env):
-    """Ensure vault.db has user_version = 2 and rejects future schema versions."""
+    """
+    Ensure vault.db has user_version = 2 and rejects future schema versions.
+    """
     import sqlite3
+
     db_path = vault_env["vault_db"]
 
     with sqlite3.connect(db_path) as conn:
@@ -237,6 +257,7 @@ def test_vault_file_permissions(vault_env):
     """Ensure vault.db is created with strict 0600 POSIX permissions."""
     import os
     import stat
+
     db_path = vault_env["vault_db"]
 
     mode = stat.S_IMODE(os.stat(db_path).st_mode)
@@ -244,7 +265,8 @@ def test_vault_file_permissions(vault_env):
 
 
 def test_vault_envelope_dek_rewrap(vault_env):
-    """Ensure Vault DEK can be re-wrapped with a new KEK without losing secrets."""
+    """Ensure Vault DEK can be re-wrapped with a new KEK without losing
+    secrets."""
     from core.crypto import derive_vault_key
 
     pw1 = "OldPasswordPass123"
@@ -256,7 +278,9 @@ def test_vault_envelope_dek_rewrap(vault_env):
     service = VaultService()
     service.unlock_with_key(kek1)
 
-    sec_id = service.add_secret("API Key", "super-secret-token", category="token")
+    sec_id = service.add_secret(
+        "API Key", "super-secret-token", category="token"
+    )
     assert service.get_secret(sec_id) == "super-secret-token"
 
     # Re-wrap DEK to kek2
@@ -269,7 +293,8 @@ def test_vault_envelope_dek_rewrap(vault_env):
 
 
 def test_vault_items_without_wrapped_dek_fail_closed(vault_env):
-    """If vault contains items but wrapped DEK is missing/wiped, unlocking must fail closed."""
+    """If vault contains items but wrapped DEK is missing/wiped, unlocking must
+    fail closed."""
     from core.crypto import derive_vault_key
 
     pw = "TestVaultPassword123"
@@ -285,12 +310,16 @@ def test_vault_items_without_wrapped_dek_fail_closed(vault_env):
     assert service._repo.count_items() > 0
 
     # Unlocking must fail closed and raise RuntimeError
-    with pytest.raises(RuntimeError, match="Vault contains encrypted items but wrapped DEK is missing"):
+    with pytest.raises(
+        RuntimeError,
+        match="Vault contains encrypted items but wrapped DEK is missing",
+    ):
         service._unwrap_or_create_dek(kek)
 
 
 def test_vault_empty_database_can_create_new_dek(vault_env):
-    """An empty database without wrapped_dek successfully generates and stores a new DEK."""
+    """An empty database without wrapped_dek successfully generates and stores
+    a new DEK."""
     from core.crypto import derive_vault_key
 
     pw = "FreshVaultPassword123"
@@ -306,24 +335,40 @@ def test_vault_empty_database_can_create_new_dek(vault_env):
     assert service._repo.get_metadata("wrapped_dek") is not None
 
 
-@pytest.mark.parametrize('metadata', [
-    {'username': 'example-user'}, {'url': 'https://example.test'}, {'notes': 'private notes'},
-    {'username': 'example-user', 'url': 'https://example.test', 'notes': 'private notes\nsecond line'},
-])
-@pytest.mark.parametrize('password', ['simple', 'multi\nline-password'])
-def test_csv_password_field_recognized_from_legacy_records(vault_env, metadata, password):
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"username": "example-user"},
+        {"url": "https://example.test"},
+        {"notes": "private notes"},
+        {
+            "username": "example-user",
+            "url": "https://example.test",
+            "notes": "private notes\nsecond line",
+        },
+    ],
+)
+@pytest.mark.parametrize("password", ["simple", "multi\nline-password"])
+def test_csv_password_field_recognized_from_legacy_records(
+    vault_env, metadata, password
+):
     from core.crypto import encrypt
     from core.security.vault.csv_importer import CsvEntry
 
-    fields = {'username': '', **metadata}
-    entry = CsvEntry(title='Imported account', password=password, **fields)
+    fields = {"username": "", **metadata}
+    entry = CsvEntry(title="Imported account", password=password, **fields)
     service = VaultService()
-    service.unlock_with_key(b'k' * 32)
-    # Existing imports have only an encrypted text payload, without new markers/schema.
-    service._repo.add_item(entry.title, encrypt(entry.vault_secret_text, service._require_unlocked()), category='password')
+    service.unlock_with_key(b"k" * 32)
+    # Existing imports have only an encrypted text payload, without new
+    # markers/schema.
+    service._repo.add_item(
+        entry.title,
+        encrypt(entry.vault_secret_text, service._require_unlocked()),
+        category="password",
+    )
     service.lock()
     restarted = VaultService()
-    restarted.unlock_with_key(b'k' * 32)
+    restarted.unlock_with_key(b"k" * 32)
     assert restarted.match_clipboard_secret(password) is True
     assert restarted.match_clipboard_secret(entry.vault_secret_text) is True
     for value in metadata.values():
@@ -333,19 +378,29 @@ def test_csv_password_field_recognized_from_legacy_records(vault_env, metadata, 
     assert restarted._vault_dek is None
 
 
-def test_csv_password_recognition_tracks_edits_category_and_deletion(vault_env):
+def test_csv_password_recognition_tracks_edits_category_and_deletion(
+    vault_env,
+):
     service = VaultService()
-    service.unlock_with_key(b'k' * 32)
-    item_id = service.add_secret('Imported', 'old-password\nusername: example-user', category='password')
-    assert service.match_clipboard_secret('old-password') is True
-    assert service.update_secret(item_id, secret_text='new-password\nusername: example-user')
-    assert service.match_clipboard_secret('old-password') is False
-    assert service.match_clipboard_secret('new-password') is True
-    assert service.update_secret(item_id, category='note')
-    assert service.match_clipboard_secret('new-password') is False
-    assert service.match_clipboard_secret('new-password\nusername: example-user') is True
-    assert service.update_secret(item_id, category='password')
-    assert service.match_clipboard_secret('new-password') is True
+    service.unlock_with_key(b"k" * 32)
+    item_id = service.add_secret(
+        "Imported", "old-password\nusername: example-user", category="password"
+    )
+    assert service.match_clipboard_secret("old-password") is True
+    assert service.update_secret(
+        item_id, secret_text="new-password\nusername: example-user"
+    )
+    # Retained previous version.
+    assert service.match_clipboard_secret("old-password") is True
+    assert service.match_clipboard_secret("new-password") is True
+    assert service.update_secret(item_id, category="note")
+    assert service.match_clipboard_secret("new-password") is False
+    assert (
+        service.match_clipboard_secret("new-password\nusername: example-user")
+        is True
+    )
+    assert service.update_secret(item_id, category="password")
+    assert service.match_clipboard_secret("new-password") is True
     assert service.delete_secret(item_id)
     service.lock()
-    assert service.match_clipboard_secret('new-password') is False
+    assert service.match_clipboard_secret("new-password") is False

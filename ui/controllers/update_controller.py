@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 
 
 class UpdateCheckerThread(QThread):
-    """Background worker querying GitHub releases for newer application versions."""
+    """Background worker querying GitHub releases for newer application
+    versions."""
+
     update_found = pyqtSignal(dict, str)  # update_info, asset_url
 
     def __init__(self, channel: str = "stable", parent=None):
@@ -37,8 +39,10 @@ class UpdateCheckerThread(QThread):
 
 class UpdateController(QObject):
     """
-    Behavioral controller orchestrating update checks and user prompt dialogues.
+    Behavioral controller orchestrating update checks and user prompt
+    dialogues.
     """
+
     update_found = pyqtSignal(dict, str)  # update_info, asset_url
     status_message = pyqtSignal(str)
 
@@ -65,6 +69,11 @@ class UpdateController(QObject):
     def pending_asset_url(self) -> Optional[str]:
         return self._pending_asset_url
 
+    def clear_pending(self) -> None:
+        """Reset cached update info when switching release channels."""
+        self._pending_update_info = None
+        self._pending_asset_url = None
+
     def check_for_updates(self, channel: str = "stable") -> None:
         """Spawn background check thread if not already running."""
         if self._update_thread and self._update_thread.isRunning():
@@ -84,15 +93,20 @@ class UpdateController(QObject):
         self._pending_asset_url = asset_url
         self.update_found.emit(update_info, asset_url)
 
-    def show_updater_dialog(self, parent_widget: Optional[QWidget] = None) -> None:
-        """Display the modal UpdaterDialog with release notes and action buttons."""
+    def show_updater_dialog(
+        self, parent_widget: Optional[QWidget] = None
+    ) -> None:
+        """Display the modal UpdaterDialog with release notes and action
+        buttons."""
         if not self._pending_update_info or not self._pending_asset_url:
             return
         from ui.updater_dialog import UpdaterDialog
         from ui.window_utils import prepare_dialog_for_current_workspace
 
         dlg_parent = parent_widget or self._parent_window
-        dialog = UpdaterDialog(self._pending_update_info, self._pending_asset_url, dlg_parent)
+        dialog = UpdaterDialog(
+            self._pending_update_info, self._pending_asset_url, dlg_parent
+        )
         prepare_dialog_for_current_workspace(dialog)
         dialog.exec()
 

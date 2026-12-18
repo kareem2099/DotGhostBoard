@@ -8,19 +8,27 @@ as a standalone dialog. Originally tagged W009 (v1.3.0 Wraith).
 """
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QFrame, QSizePolicy,
-    QListWidget, QListWidgetItem, QInputDialog,
-    QMessageBox, QAbstractItemView,
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QFrame,
+    QSizePolicy,
+    QListWidget,
+    QListWidgetItem,
+    QInputDialog,
+    QMessageBox,
+    QAbstractItemView,
 )
 from PyQt6.QtCore import Qt
 
 import core.storage as storage
 
-
 # ══════════════════════════════════════════════════════════════
 # W009 — Tag Manager Dialog  (unchanged from v1.3.0)
 # ══════════════════════════════════════════════════════════════
+
 
 class TagManagerDialog(QDialog):
     """
@@ -63,7 +71,9 @@ class TagManagerDialog(QDialog):
         # ── Tag list ──
         self._list = QListWidget()
         self._list.setObjectName("TagManagerList")
-        self._list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._list.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self._list.setStyleSheet("""
             QListWidget {
                 background: #111;
@@ -89,7 +99,9 @@ class TagManagerDialog(QDialog):
         # ── Empty state label (shown when no tags) ──
         self._empty_lbl = QLabel("No tags yet — add some from the cards!")
         self._empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_lbl.setStyleSheet("color:#444; font-size:12px; padding: 20px;")
+        self._empty_lbl.setStyleSheet(
+            "color:#444; font-size:12px; padding: 20px;"
+        )
         self._empty_lbl.hide()
         layout.addWidget(self._empty_lbl)
 
@@ -125,10 +137,13 @@ class TagManagerDialog(QDialog):
 
         # ── Close button ──
         close_btn = QPushButton("Close")
-        close_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        close_btn.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         close_btn.clicked.connect(self.accept)
         layout.addWidget(close_btn)
-# ── Dialog ─────────────────────────────────────────────────────────────────────
+
+    # ── Dialog ──────────────────────────────────────────────────────────────
 
     def _refresh_list(self):
         self._list.clear()
@@ -149,7 +164,7 @@ class TagManagerDialog(QDialog):
         for tag in tags:
             # Count how many items use this tag
             count = len(storage.get_items_by_tag(tag))
-            item  = QListWidgetItem(
+            item = QListWidgetItem(
                 f"{tag}   ({count} item{'s' if count != 1 else ''})"
             )
             item.setData(Qt.ItemDataRole.UserRole, tag)
@@ -172,9 +187,7 @@ class TagManagerDialog(QDialog):
             return
 
         new_tag, ok = QInputDialog.getText(
-            self, "Rename Tag",
-            f"Rename  {old_tag}  to:",
-            text=old_tag
+            self, "Rename Tag", f"Rename  {old_tag}  to:", text=old_tag
         )
         if not ok or not new_tag.strip():
             return
@@ -189,8 +202,15 @@ class TagManagerDialog(QDialog):
 
         updated = storage.rename_tag(old_tag, new_tag)
         self._status.setText(
-            f"✓ Renamed {old_tag} → {new_tag}  "
-            f"({updated} item{'s' if updated != 1 else ''} updated)"
+            "✓ Renamed "
+            f"{old_tag}"
+            " → "
+            f"{new_tag}"
+            "  ("
+            f"{updated}"
+            " item"
+            f"{('s' if updated != 1 else '')}"
+            " updated)"
         )
         self._refresh_list()
 
@@ -203,17 +223,28 @@ class TagManagerDialog(QDialog):
 
         count = len(storage.get_items_by_tag(old_tag))
         reply = QMessageBox.question(
-            self, "Delete Tag",
-            f"Remove  {old_tag}  from {count} item{'s' if count != 1 else ''}?\n"
-            f"This cannot be undone.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            self,
+            "Delete Tag",
+            "Remove  "
+            f"{old_tag}"
+            "  from "
+            f"{count}"
+            " item"
+            f"{('s' if count != 1 else '')}"
+            "?\nThis cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
 
         removed = storage.delete_tag(old_tag)
         self._status.setText(
-            f"✓ Deleted {old_tag}  "
-            f"({removed} item{'s' if removed != 1 else ''} updated)"
+            "✓ Deleted "
+            f"{old_tag}"
+            "  ("
+            f"{removed}"
+            " item"
+            f"{('s' if removed != 1 else '')}"
+            " updated)"
         )
         self._refresh_list()

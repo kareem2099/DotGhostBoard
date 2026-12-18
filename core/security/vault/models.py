@@ -9,13 +9,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
-from core.crypto import decrypt
 
+# ── Shared expiry logic ─────────────────────────────────────────────────
 
-# ── Shared expiry logic ───────────────────────────────────────────────────────
 
 class _ExpiryMixin:
-    """Mixin that provides expiry helpers for models carrying an `expires_at` field."""
+    """Mixin that provides expiry helpers for models carrying an `expires_at`
+    field."""
 
     expires_at: Optional[str]  # declared on the concrete class
 
@@ -33,7 +33,8 @@ class _ExpiryMixin:
 
     @property
     def days_remaining(self) -> Optional[int]:
-        """Return the number of whole days until expiry, or None if no expiry is set."""
+        """Return the number of whole days until expiry, or None if no expiry
+        is set."""
         if not self.expires_at:
             return None
         try:
@@ -44,11 +45,13 @@ class _ExpiryMixin:
             return None
 
 
-# ── Models ────────────────────────────────────────────────────────────────────
+# ── Models ──────────────────────────────────────────────────────────────
+
 
 @dataclass
 class VaultItem(_ExpiryMixin):
     """Full record from vault_items table."""
+
     id: Optional[int]
     title: str
     category: str
@@ -61,6 +64,7 @@ class VaultItem(_ExpiryMixin):
     def decrypt_payload(self, key: bytes) -> str:
         """Decrypt ciphertext using the domain-separated vault key."""
         from core.security.vault.protected_records import decode_record
+
         return decode_record(self, key)["secret"]
 
     def to_dict(self) -> dict:
@@ -78,7 +82,9 @@ class VaultItem(_ExpiryMixin):
 
 @dataclass(frozen=True)
 class VaultSummary(_ExpiryMixin):
-    """Summary model for UI listings (metadata: title, category, timestamps without payload)."""
+    """Summary model for UI listings (metadata: title, category, timestamps
+    without payload)."""
+
     id: int
     title: str
     category: str

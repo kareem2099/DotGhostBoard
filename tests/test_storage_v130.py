@@ -2,7 +2,8 @@
 tests/test_storage_v130.py
 ───────────────────────────
 Unit tests for v1.3.0 (Wraith) storage features:
-  W001 — Tag CRUD (get_tags, add_tag, remove_tag, get_items_by_tag, get_all_tags)
+  W001 — Tag CRUD (get_tags, add_tag, remove_tag, get_items_by_tag,
+  get_all_tags)
   W004 — Collection CRUD (create, delete, rename, get, move, get_by_collection)
   W003 — search_items with tag filter
   W008 — export_items (txt + json)
@@ -13,7 +14,6 @@ Run:
 """
 
 import json
-import os
 import tempfile
 import pytest
 
@@ -21,18 +21,20 @@ import pytest
 _tmp = tempfile.NamedTemporaryFile(suffix="_v130.db", delete=False)
 _tmp.close()
 
-import core.storage as storage
-storage.DB_PATH      = _tmp.name
-storage.THUMB_DIR    = tempfile.mkdtemp(prefix="ghost_thumb_v130_")
+import core.storage as storage  # noqa: E402
+
+storage.DB_PATH = _tmp.name
+storage.THUMB_DIR = tempfile.mkdtemp(prefix="ghost_thumb_v130_")
 storage.CAPTURES_DIR = tempfile.mkdtemp(prefix="ghost_cap_v130_")
 
 
-# ── Auto-fixture: fresh tables before every test ──────────────────────────────
+# ── Auto-fixture: fresh tables before every test ────────────────────────
 @pytest.fixture(autouse=True)
 def fresh_db():
     storage.init_db()
     yield
     from core.storage import _db
+
     with _db() as conn:
         conn.execute("DELETE FROM clipboard_items")
         conn.execute("DELETE FROM collections")
@@ -41,6 +43,7 @@ def fresh_db():
 # ══════════════════════════════════════════════════════════════
 # W001 — Tag CRUD
 # ══════════════════════════════════════════════════════════════
+
 
 class TestGetTags:
     def test_returns_empty_list_for_new_item(self):
@@ -114,7 +117,7 @@ class TestRemoveTag:
     def test_normalises_tag_before_remove(self):
         iid = storage.add_item("text", "Norm")
         storage.add_tag(iid, "#norm")
-        result = storage.remove_tag(iid, "norm")   # no # prefix
+        result = storage.remove_tag(iid, "norm")  # no # prefix
         assert "#norm" not in result
 
 
@@ -126,7 +129,7 @@ class TestGetItemsByTag:
         assert any(r["id"] == iid for r in results)
 
     def test_does_not_return_untagged_item(self):
-        iid_tagged   = storage.add_item("text", "Tagged")
+        iid_tagged = storage.add_item("text", "Tagged")
         iid_untagged = storage.add_item("text", "Untagged")
         storage.add_tag(iid_tagged, "#only")
         results = storage.get_items_by_tag("#only")
@@ -135,7 +138,8 @@ class TestGetItemsByTag:
         assert iid_untagged not in ids
 
     def test_tag_at_start_middle_end_of_list(self):
-        """Tag matching must work regardless of position in comma-separated list."""
+        """Tag matching must work regardless of position in comma-separated
+        list."""
         iid = storage.add_item("text", "Positions")
         storage.add_tag(iid, "#first")
         storage.add_tag(iid, "#middle")
@@ -151,11 +155,11 @@ class TestGetAllTags:
         id2 = storage.add_item("text", "B")
         storage.add_tag(id1, "#alpha")
         storage.add_tag(id2, "#beta")
-        storage.add_tag(id2, "#alpha")   # duplicate across items
+        storage.add_tag(id2, "#alpha")  # duplicate across items
         all_tags = storage.get_all_tags()
         assert "#alpha" in all_tags
         assert "#beta" in all_tags
-        assert all_tags.count("#alpha") == 1   # deduplicated
+        assert all_tags.count("#alpha") == 1  # deduplicated
 
     def test_empty_when_no_tags(self):
         storage.add_item("text", "No tags")
@@ -165,6 +169,7 @@ class TestGetAllTags:
 # ══════════════════════════════════════════════════════════════
 # W004 — Collections CRUD
 # ══════════════════════════════════════════════════════════════
+
 
 class TestCreateCollection:
     def test_creates_and_returns_id(self):
@@ -277,6 +282,7 @@ class TestGetItemsByCollection:
 # W003 — search_items with tag filter
 # ══════════════════════════════════════════════════════════════
 
+
 class TestSearchItemsWithTagFilter:
     def test_text_only_search(self):
         iid = storage.add_item("text", "python is great")
@@ -290,7 +296,7 @@ class TestSearchItemsWithTagFilter:
         assert any(r["id"] == iid for r in results)
 
     def test_combined_text_and_tag(self):
-        iid_match  = storage.add_item("text", "python script")
+        iid_match = storage.add_item("text", "python script")
         iid_no_tag = storage.add_item("text", "python tutorial")
         storage.add_tag(iid_match, "#code")
         results = storage.search_items("python", tag_filter="#code")
@@ -309,6 +315,7 @@ class TestSearchItemsWithTagFilter:
 # ══════════════════════════════════════════════════════════════
 # W008 — export_items
 # ══════════════════════════════════════════════════════════════
+
 
 class TestExportItems:
     def _make_items(self):
@@ -361,7 +368,7 @@ class TestExportItems:
         assert len(parsed) == 1
 
     def test_empty_list_returns_empty(self):
-        txt_out  = storage.export_items([], "txt")
+        txt_out = storage.export_items([], "txt")
         json_out = storage.export_items([], "json")
         assert txt_out == ""
         assert json.loads(json_out) == []
@@ -370,6 +377,7 @@ class TestExportItems:
 # ══════════════════════════════════════════════════════════════
 # W009 — rename_tag / delete_tag (global ops)
 # ══════════════════════════════════════════════════════════════
+
 
 class TestRenameTag:
     def test_renames_across_multiple_items(self):
@@ -392,7 +400,7 @@ class TestRenameTag:
     def test_normalises_both_tags(self):
         iid = storage.add_item("text", "Norm")
         storage.add_tag(iid, "#old")
-        storage.rename_tag("old", "new")   # no # prefix
+        storage.rename_tag("old", "new")  # no # prefix
         assert "#new" in storage.get_tags(iid)
 
 

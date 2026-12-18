@@ -24,7 +24,8 @@ class DashboardTrayManager(QObject):
     """
 
     toggle_visibility_requested = pyqtSignal()
-    show_requested = pyqtSignal()  # Always shows (never hides) — for notification callbacks
+    # Always shows (never hides) — for notification callbacks
+    show_requested = pyqtSignal()
     pause_monitoring_requested = pyqtSignal()
     resume_monitoring_requested = pyqtSignal()
     open_settings_requested = pyqtSignal()
@@ -45,10 +46,15 @@ class DashboardTrayManager(QObject):
         self._tray_callback = None
 
     def configure_notifications(self, settings: dict) -> None:
-        preferences = {key: settings.get(key, True) for key in (
-            "notifications_enabled", "notifications_security", "notifications_updates",
-            "notification_sound_enabled",
-        )}
+        preferences = {
+            key: settings.get(key, True)
+            for key in (
+                "notifications_enabled",
+                "notifications_security",
+                "notifications_updates",
+                "notification_sound_enabled",
+            )
+        }
         if preferences == self._notification_settings:
             return
         self._notification_settings = preferences
@@ -56,12 +62,14 @@ class DashboardTrayManager(QObject):
         self._tray_callback = None
         if not settings.get("notifications_enabled", True):
             from core.notifications import cancel_desktop_notifications
+
             cancel_desktop_notifications()
 
     def _notifications_allowed(self, category: str) -> bool:
         settings = self._notification_settings
         return settings.get("notifications_enabled", True) and settings.get(
-            f"notifications_{category}", True,
+            f"notifications_{category}",
+            True,
         )
 
     def _on_message_clicked(self):
@@ -74,6 +82,7 @@ class DashboardTrayManager(QObject):
         """Create a stylized neon ghost icon for the system tray."""
         import os
         from core.paths import resource_path
+
         icon_path = resource_path("data", "icons", "icon_32.png")
         if os.path.isfile(icon_path):
             return QIcon(icon_path)
@@ -127,9 +136,18 @@ class DashboardTrayManager(QObject):
         if capture_ready is None:
             capture_ready = not is_locked
         if is_locked:
-            state = ("Monitoring paused" if is_monitoring_paused else
-                     "Monitoring clipboard" if capture_ready else "Unlock once to start capture")
-            self.tray.setToolTip(f"DotGhostBoard — 🔒 Locked · {state} (Click to unlock)")
+            state = (
+                "Monitoring paused"
+                if is_monitoring_paused
+                else (
+                    "Monitoring clipboard"
+                    if capture_ready
+                    else ("Unlock once to start capture")
+                )
+            )
+            self.tray.setToolTip(
+                f"DotGhostBoard — 🔒 Locked · {state} (Click to unlock)"
+            )
         elif is_monitoring_paused:
             self.tray.setToolTip("DotGhostBoard — ⏸ Monitoring paused")
         else:
@@ -235,17 +253,29 @@ class DashboardTrayManager(QObject):
         icon_path = get_default_icon_path(category)
         # Use show_requested (not toggle) so clicking a notification always
         # brings the window up — never accidentally hides it.
+
         def callback():
-            if generation == self._notification_generation and self._notifications_allowed(category):
+            if (
+                generation == self._notification_generation
+                and self._notifications_allowed(category)
+            ):
                 (action_callback or self.show_requested.emit)()
 
         def delivered(success):
-            if generation != self._notification_generation or not self._notifications_allowed(category):
+            if (
+                generation != self._notification_generation
+                or not self._notifications_allowed(category)
+            ):
                 return
             if success:
                 return
-            if self.tray and self.tray.isVisible() and QSystemTrayIcon.supportsMessages():
-                # Tray balloons have no notification ID: route clicks to the latest balloon.
+            if (
+                self.tray
+                and self.tray.isVisible()
+                and QSystemTrayIcon.supportsMessages()
+            ):
+                # Tray balloons have no notification ID: route clicks to the
+                # latest balloon.
                 self._tray_callback = callback
                 self.tray.showMessage(title, message, icon, timeout)
             elif dedupe_key:
@@ -258,7 +288,9 @@ class DashboardTrayManager(QObject):
             timeout_ms=timeout,
             action_callback=callback,
             action_label=action_label,
-            sound=self._notification_settings.get("notification_sound_enabled", True),
+            sound=self._notification_settings.get(
+                "notification_sound_enabled", True
+            ),
             on_result=delivered,
         )
 

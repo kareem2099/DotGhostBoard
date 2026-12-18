@@ -11,11 +11,13 @@ Format:
   [Ciphertext + 16-byte GCM Auth Tag]
 
 Key Derivation:
-  Version 2: Argon2id (64 MiB, 3 passes, 1 lane) with independent per-backup salt.
+  Version 2: Argon2id (64 MiB, 3 passes, 1 lane) with independent per-backup
+  salt.
   Legacy version 1 PBKDF2-HMAC-SHA256 (100,000 iterations) remains readable.
 
 Payload (pre-encryption):
-  JSON object containing version, export timestamp, and encrypted items with history & expiry.
+  JSON object containing version, export timestamp, and encrypted items with
+  history & expiry.
 
 v2.1.0 Leviathan — Vault Backup & Restore.
 """
@@ -44,15 +46,25 @@ MIN_PASSPHRASE_LEN = 12
 KDF_ITERATIONS = 100_000
 NONCE_SIZE = 12
 SALT_SIZE = 16
+MAX_PACKAGE_BYTES = 128 * 1024 * 1024
 
 
-def _derive_backup_key(passphrase: str, salt: bytes, version: int = BACKUP_FORMAT_VERSION) -> bytes:
-    """Read legacy PBKDF2 backups; write Argon2id backups with bounded parameters."""
+def _derive_backup_key(
+    passphrase: str, salt: bytes, version: int = BACKUP_FORMAT_VERSION
+) -> bytes:
+    """Read legacy PBKDF2 backups; write Argon2id backups with bounded
+    parameters."""
     if version == 2:
-        return derive_password_key(passphrase, {
-            "algorithm": "argon2id", "memory_kib": 65536, "iterations": 3,
-            "lanes": 1, "salt": base64.b64encode(salt).decode("ascii"),
-        })
+        return derive_password_key(
+            passphrase,
+            {
+                "algorithm": "argon2id",
+                "memory_kib": 65536,
+                "iterations": 3,
+                "lanes": 1,
+                "salt": base64.b64encode(salt).decode("ascii"),
+            },
+        )
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
         length=32,
@@ -64,7 +76,8 @@ def _derive_backup_key(passphrase: str, salt: bytes, version: int = BACKUP_FORMA
 
 def export_vault_package(service: VaultService, passphrase: str) -> bytes:
     """
-    Export all entries from an unlocked Vault into an encrypted .vault byte stream.
+    Export all entries from an unlocked Vault into an encrypted .vault byte
+    stream.
 
     Raises:
         VaultLockedError: If the vault is not unlocked.
@@ -85,17 +98,23 @@ def export_vault_package(service: VaultService, passphrase: str) -> bytes:
             if plaintext is None:
                 continue
             history_records = service.get_secret_history(s.id)
-            history_plaintexts = [h["plaintext"] for h in history_records if "plaintext" in h]
+            history_plaintexts = [
+                h["plaintext"] for h in history_records if "plaintext" in h
+            ]
 
-            items.append({
-                "title": s.title,
-                "category": s.category,
-                "secret": plaintext,
-                "history": history_plaintexts,
-                "expires_at": s.expires_at,
-            })
+            items.append(
+                {
+                    "title": s.title,
+                    "category": s.category,
+                    "secret": plaintext,
+                    "history": history_plaintexts,
+                    "expires_at": s.expires_at,
+                }
+            )
         except Exception as exc:
-            raise ValueError("Backup aborted: an encrypted item could not be read.") from exc
+            raise ValueError(
+                "Backup aborted: an encrypted item could not be read."
+            ) from exc
 
     # 2. Package into JSON bundle
     payload = {
@@ -106,6 +125,11 @@ def export_vault_package(service: VaultService, passphrase: str) -> bytes:
         "items": items,
     }
     payload_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    if (
+        len(payload_bytes) + len(MAGIC) + 1 + SALT_SIZE + NONCE_SIZE + 16
+        > MAX_PACKAGE_BYTES
+    ):
+        raise ValueError("Vault backup exceeds the 128 MiB limit.")
 
     # 3. Encrypt bundle with AES-256-GCM
     salt = os.urandom(SALT_SIZE)
@@ -119,14 +143,20 @@ def export_vault_package(service: VaultService, passphrase: str) -> bytes:
 
 
 def decrypt_vault_package(package_bytes: bytes, passphrase: str) -> dict:
-    """Authenticate and validate a manual backup without needing the source Vault."""
-    # Check minimum header size: 4 (magic) + 1 (ver) + 16 (salt) + 12 (nonce) + 16 (GCM tag)
+    """Authenticate and validate a manual backup without needing the source
+    Vault."""
+    if len(package_bytes) > MAX_PACKAGE_BYTES:
+        raise ValueError("Vault backup exceeds the 128 MiB limit.")
+    # Check minimum header size: 4 (magic) + 1 (ver) + 16 (salt) + 12 (nonce)
+    # + 16 (GCM tag)
     min_size = len(MAGIC) + 1 + SALT_SIZE + NONCE_SIZE + 16
     if len(package_bytes) < min_size:
         raise ValueError("Invalid or truncated .vault file.")
 
     if not package_bytes.startswith(MAGIC):
-        raise ValueError("Invalid Vault backup header: not a DotGhostBoard .vault file.")
+        raise ValueError(
+            "Invalid Vault backup header: not a DotGhostBoard .vault file."
+        )
 
     file_version = package_bytes[4]
     if file_version not in (1, BACKUP_FORMAT_VERSION):
@@ -143,43 +173,69 @@ def decrypt_vault_package(package_bytes: bytes, passphrase: str) -> dict:
     ciphertext = package_bytes[nonce_end:]
 
     # Derive key and attempt GCM authenticated decryption
-    key = _derive_backup_key(passphrase.strip() if file_version == 1 else passphrase, salt, file_version)
-    header_aad = package_bytes[:salt_start] if file_version == 1 else package_bytes[:nonce_end]
+    key = _derive_backup_key(
+        passphrase.strip() if file_version == 1 else passphrase,
+        salt,
+        file_version,
+    )
+    header_aad = (
+        package_bytes[:salt_start]
+        if file_version == 1
+        else package_bytes[:nonce_end]
+    )
     try:
         plaintext_bytes = AESGCM(key).decrypt(nonce, ciphertext, header_aad)
     except Exception as exc:
-        raise ValueError("Incorrect passphrase or corrupted backup file.") from exc
+        raise ValueError(
+            "Incorrect passphrase or corrupted backup file."
+        ) from exc
 
     try:
         payload = json.loads(plaintext_bytes.decode("utf-8"))
     except Exception as exc:
-        raise ValueError("Corrupted backup payload: invalid JSON structure.") from exc
+        raise ValueError(
+            "Corrupted backup payload: invalid JSON structure."
+        ) from exc
 
     if not isinstance(payload, dict) or payload.get("version") != file_version:
         raise ValueError("Invalid backup payload version.")
-    items = payload.get("items", [])
+    items = payload.get("items")
     if not isinstance(items, list) or len(items) > 100_000:
         raise ValueError("Invalid backup item collection.")
     # Validate the complete authenticated payload before writing any entries.
     for item in items:
-        if (not isinstance(item, dict)
-                or not isinstance(item.get('title', ''), str)
-                or not isinstance(item.get('secret', ''), str)
-                or not isinstance(item.get('category', 'generic'), str)
-                or not isinstance(item.get('history', []), list)
-                or not all(isinstance(value, str) for value in item.get('history', []))
-                or (item.get('expires_at') is not None and not isinstance(item['expires_at'], str))):
-            raise ValueError('Invalid backup entry structure; no entries were imported.')
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("title", ""), str)
+            or not isinstance(item.get("secret", ""), str)
+            or not isinstance(item.get("category", "generic"), str)
+            or not isinstance(item.get("history", []), list)
+            or not all(
+                isinstance(value, str) for value in item.get("history", [])
+            )
+            or (
+                item.get("expires_at") is not None
+                and not isinstance(item["expires_at"], str)
+            )
+        ):
+            raise ValueError(
+                "Invalid backup entry structure; no entries were imported."
+            )
     return payload
 
 
-def import_vault_package(service: VaultService, package_bytes: bytes, passphrase: str) -> dict[str, int]:
-    """Authenticate a manual backup and merge its entries into an unlocked Vault."""
+def import_vault_package(
+    service: VaultService, package_bytes: bytes, passphrase: str
+) -> dict[str, int]:
+    """Authenticate a manual backup and merge its entries into an unlocked
+    Vault."""
     if not service.is_unlocked:
-        raise VaultLockedError("Cannot import into locked vault. Unlock first.")
+        raise VaultLockedError(
+            "Cannot import into locked vault. Unlock first."
+        )
     payload = decrypt_vault_package(package_bytes, passphrase)
-    with service.recovery.batch('import'):
-        return _import_payload(service, payload['items'])
+    with service.recovery.batch("import"):
+        return _import_payload(service, payload["items"])
 
 
 def _import_payload(service, items):
@@ -193,7 +249,9 @@ def _import_payload(service, items):
         try:
             sec = service.get_secret(s.id)
             if sec:
-                existing_items.append((s.title.strip().lower(), s.category.strip().lower(), sec))
+                existing_items.append(
+                    (s.title.strip().lower(), s.category.strip().lower(), sec)
+                )
         except Exception:
             pass
 
@@ -214,12 +272,20 @@ def _import_payload(service, items):
             continue
 
         try:
-            new_id = service.add_secret(
+            service.add_secret(
                 title=title,
                 secret_text=secret,
                 category=category,
                 expires_at=expires_at,
-                history=list(reversed([value for value in history[:3] if value and value != secret])),
+                history=list(
+                    reversed(
+                        [
+                            value
+                            for value in history[:3]
+                            if value and value != secret
+                        ]
+                    )
+                ),
             )
 
             imported_count += 1

@@ -7,7 +7,7 @@ using PyQt6's QPainter. Ensures 100% theme match.
 
 import os
 import sys
-from PyQt6.QtWidgets import QApplication, QLabel
+from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QPixmap, QPainter, QColor, QPen, QFont, QBrush
 from PyQt6.QtCore import Qt, QRectF, QPointF
 
@@ -15,7 +15,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(BASE_DIR)
 
-# ── Theme Definition (Matches ghost.qss) ──────────────────────────────────────
+# ── Theme Definition (Matches ghost.qss) ────────────────────────────────
 NEON_GREEN = QColor("#00ff41")
 NEON_GREEN_FADE = QColor("#00ff4122")
 BG_COLOR = QColor("#0f0f0f")
@@ -26,10 +26,14 @@ FONT_FAMILY = "JetBrains Mono"
 
 ASSETS_DIR = os.path.join(BASE_DIR, "data", "assets")
 
+
 def ensure_assets_dir():
     os.makedirs(ASSETS_DIR, exist_ok=True)
 
+
 # ── Asset #2: Architecture Diagram (Clipboard Loop) ──────────────────────────
+
+
 def generate_architecture_diagram():
     """Generates the QTimer -> detect -> save -> emit diagram."""
     print("[DocAssets] Generating Architecture Diagram (placeholder #2)...")
@@ -76,7 +80,7 @@ def generate_architecture_diagram():
         painter.drawText(
             rect.adjusted(10, 10, -10, -10),
             Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-            title
+            title,
         )
 
         # Draw Subtitle
@@ -85,7 +89,7 @@ def generate_architecture_diagram():
         painter.drawText(
             rect.adjusted(10, 50, -10, -10),
             Qt.AlignmentFlag.AlignCenter,
-            subtitle
+            subtitle,
         )
 
     # 2. Draw Connections (Glowing Lines)
@@ -119,7 +123,7 @@ def generate_architecture_diagram():
 if __name__ == "__main__":
     # QPainter needs a QApplication context
     app = QApplication(sys.argv)
-    
+
     generate_architecture_diagram()
     # Add functions here for #1 (UI), #3 (Lazy), #4 (Video), #5 (Pytest)
 

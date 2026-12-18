@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QDateEdit,
     QDialog,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -36,10 +37,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-
 # ─────────────────────────────────────────────────────────────
 #  Generator helpers
 # ─────────────────────────────────────────────────────────────
+
 
 def _generate_password(
     length: int = 20,
@@ -85,7 +86,11 @@ def _generate_token(fmt: str, length: int = 32) -> str:
     if fmt == "uuid4":
         return str(uuid.uuid4())
     if fmt == "base64":
-        return base64.urlsafe_b64encode(secrets.token_bytes(length)).rstrip(b"=").decode()
+        return (
+            base64.urlsafe_b64encode(secrets.token_bytes(length))
+            .rstrip(b"=")
+            .decode()
+        )
     if fmt == "bearer":
         return "Bearer " + secrets.token_urlsafe(length)
     return secrets.token_urlsafe(length)
@@ -99,7 +104,9 @@ def _entropy_bits(password: str) -> float:
     has_lower = any(c in string.ascii_lowercase for c in password)
     has_upper = any(c in string.ascii_uppercase for c in password)
     has_digit = any(c in string.digits for c in password)
-    has_symbol = any(c not in string.ascii_letters + string.digits for c in password)
+    has_symbol = any(
+        c not in string.ascii_letters + string.digits for c in password
+    )
     if has_lower:
         pool += 26
     if has_upper:
@@ -142,6 +149,7 @@ class SecretData(tuple):
 #  Dialog
 # ─────────────────────────────────────────────────────────────
 
+
 class SecretDialog(QDialog):
     """
     Dialog for adding or editing a secret item.
@@ -171,7 +179,9 @@ class SecretDialog(QDialog):
         self._initial_expires_at = expires_at
 
         self.setObjectName("SecretDialog")
-        self.setWindowTitle("Edit Secret" if self._is_edit else "Add New Secret")
+        self.setWindowTitle(
+            "Edit Secret" if self._is_edit else "Add New Secret"
+        )
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.WindowStaysOnTopHint
@@ -186,13 +196,17 @@ class SecretDialog(QDialog):
 
     # ─── UI construction ─────────────────────────────────────
 
-    def _build_ui(self, title: str, category: str, secret_payload: str = "") -> None:
+    def _build_ui(
+        self, title: str, category: str, secret_payload: str = ""
+    ) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
 
         # Header
-        header_text = "✏️  Edit Secret" if self._is_edit else "🛡️  Add New Secret"
+        header_text = (
+            "✏️  Edit Secret" if self._is_edit else ("🛡️  Add New Secret")
+        )
         header = QLabel(header_text)
         header.setObjectName("SecretDialogTitle")
         header.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -206,7 +220,9 @@ class SecretDialog(QDialog):
         title_label.setObjectName("SecretFieldLabel")
         self.title_input = QLineEdit()
         self.title_input.setText(title)
-        self.title_input.setPlaceholderText("e.g. AWS Production Token, GitHub Personal Token…")
+        self.title_input.setPlaceholderText(
+            "e.g. AWS Production Token, GitHub Personal Token…"
+        )
         self.title_input.setObjectName("SecretInput")
         self.title_input.setFixedHeight(36)
 
@@ -243,9 +259,13 @@ class SecretDialog(QDialog):
         self.secret_input.setObjectName("SecretTextEdit")
         self.secret_input.setMaximumHeight(90)
         if self._is_edit:
-            self.secret_input.setPlaceholderText("Leave empty to keep existing secret unchanged…")
+            self.secret_input.setPlaceholderText(
+                "Leave empty to keep existing secret unchanged…"
+            )
         else:
-            self.secret_input.setPlaceholderText("Enter sensitive secret text, token, key, or password…")
+            self.secret_input.setPlaceholderText(
+                "Enter sensitive secret text, token, key, or password…"
+            )
         if secret_payload:
             self.secret_input.setPlainText(secret_payload)
             self.title_input.setFocus()
@@ -261,7 +281,9 @@ class SecretDialog(QDialog):
         )
         self._strength_lbl = QLabel("")
         self._strength_lbl.setObjectName("SecretStrengthLabel")
-        self._strength_lbl.setToolTip("Password entropy score based on length and character space")
+        self._strength_lbl.setToolTip(
+            "Password entropy score based on length and character space"
+        )
 
         strength_wrap = QFrame()
         strength_wrap.setObjectName("StrengthWrap")
@@ -290,7 +312,10 @@ class SecretDialog(QDialog):
         self._mode_combo.setFixedHeight(28)
         self._mode_combo.addItem("🔑 Password", "password")
         self._mode_combo.addItem("🪙 Token / API Key", "token")
-        self._mode_combo.setToolTip("Select generator mode: secure password or random cryptographic token")
+        self._mode_combo.setToolTip(
+            "Select generator mode: secure password or random "
+            "cryptographic token"
+        )
         self._mode_combo.currentIndexChanged.connect(self._on_mode_changed)
         mode_row.addWidget(mode_lbl)
         mode_row.addWidget(self._mode_combo, 1)
@@ -333,7 +358,12 @@ class SecretDialog(QDialog):
         self._chk_digits.setToolTip("Include numeric digits (0–9)")
         self._chk_symbols = QCheckBox("!@#…")
         self._chk_symbols.setToolTip("Include special symbols (!@#$%^&*...)")
-        for chk in (self._chk_upper, self._chk_lower, self._chk_digits, self._chk_symbols):
+        for chk in (
+            self._chk_upper,
+            self._chk_lower,
+            self._chk_digits,
+            self._chk_symbols,
+        ):
             chk.setChecked(True)
             chk.setObjectName("GenCheck")
             charset_row.addWidget(chk)
@@ -357,7 +387,9 @@ class SecretDialog(QDialog):
         self._tok_combo.addItem("UUID v4", "uuid4")
         self._tok_combo.addItem("Base64-URL (43 ch)", "base64")
         self._tok_combo.addItem("Bearer Token", "bearer")
-        self._tok_combo.setToolTip("Select format for cryptographic token or API key")
+        self._tok_combo.setToolTip(
+            "Select format for cryptographic token or API key"
+        )
         tok_lay.addWidget(tok_fmt_lbl)
         tok_lay.addWidget(self._tok_combo, 1)
         gen_layout.addWidget(self._tok_options)
@@ -367,7 +399,10 @@ class SecretDialog(QDialog):
         do_gen_btn.setObjectName("DoGenBtn")
         do_gen_btn.setFixedHeight(32)
         do_gen_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        do_gen_btn.setToolTip("Generate cryptographically secure value and insert into secret field")
+        do_gen_btn.setToolTip(
+            "Generate cryptographically secure value and insert into "
+            "secret field"
+        )
         do_gen_btn.clicked.connect(self._do_generate)
         gen_layout.addWidget(do_gen_btn)
 
@@ -443,7 +478,10 @@ class SecretDialog(QDialog):
         inputs_row.addWidget(self._exp_date_edit, 1)
         exp_c_layout.addLayout(inputs_row)
 
-        exp_hint = QLabel("💡 Card status badges will warn you as this secret approaches expiration.")
+        exp_hint = QLabel(
+            "💡 Card status badges will warn you as this secret approaches "
+            "expiration."
+        )
         exp_hint.setObjectName("SecretExpHint")
         exp_c_layout.addWidget(exp_hint)
 
@@ -476,8 +514,21 @@ class SecretDialog(QDialog):
         layout.addWidget(self.cat_combo)
         layout.addLayout(payload_row)
         layout.addWidget(self.secret_input)
+        if not self._is_edit:
+            import_btn = QPushButton("Import 2FA backup codes (.txt)…")
+            import_btn.clicked.connect(self._import_backup_codes)
+            import_btn.setEnabled(not self.secret_input.toPlainText())
+            self.secret_input.textChanged.connect(
+                lambda: import_btn.setEnabled(
+                    not self.secret_input.toPlainText()
+                )
+            )
+            layout.addWidget(import_btn)
         if self._is_edit:
-            hist_hint = QLabel("💡 Changes to this secret will automatically be preserved in Version History.")
+            hist_hint = QLabel(
+                "💡 Changes to this secret will automatically be preserved "
+                "in Version History."
+            )
             hist_hint.setObjectName("SecretExpHint")
             layout.addWidget(hist_hint)
         layout.addWidget(strength_wrap)
@@ -488,6 +539,33 @@ class SecretDialog(QDialog):
         layout.addLayout(btn_layout)
 
     # ─── Generate panel helpers ───────────────────────────────
+
+    def _import_backup_codes(self) -> None:
+        from core.security.vault.backup_codes import read_backup_codes
+
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import 2FA backup codes", "", "Text files (*.txt *.TXT)"
+        )
+        if not path or not self.isVisible():
+            return
+        try:
+            with open(path, "rb") as stream:
+                codes = read_backup_codes(stream)
+        except OSError:
+            self.error_lbl.setText("Could not read this file.")
+            return
+        except ValueError as exc:
+            self.error_lbl.setText(str(exc))
+            return
+        self.secret_input.setPlainText("\n".join(codes))
+        self.cat_combo.setCurrentIndex(self.cat_combo.findData("note"))
+        if not self.title_input.text().strip():
+            self.title_input.setPlaceholderText("e.g. GitHub backup codes")
+            self.title_input.setFocus()
+        self.error_lbl.setText(
+            f"Review {len(codes)} detected codes and name the account "
+            "before saving."
+        )
 
     def _toggle_gen_panel(self, checked: bool) -> None:
         self._gen_panel.setVisible(checked)
@@ -530,13 +608,13 @@ class SecretDialog(QDialog):
         ratio = min(bits / 128.0, 1.0)
 
         if bits < 40:
-            color = "#e26f6f"   # weak   — red
+            color = "#e26f6f"  # weak   — red
             label_text = f"Weak (~{int(bits)} bits)"
         elif bits < 80:
-            color = "#f0c040"   # fair   — yellow
+            color = "#f0c040"  # fair   — yellow
             label_text = f"Moderate (~{int(bits)} bits)"
         else:
-            color = "#2bbf5c"   # strong — green
+            color = "#2bbf5c"  # strong — green
             label_text = f"Strong (~{int(bits)} bits)"
 
         self._strength_bar.setStyleSheet(
@@ -545,7 +623,9 @@ class SecretDialog(QDialog):
         wrap_w = self._strength_bar.parentWidget().width() or 400
         self._strength_bar.setMaximumWidth(int(wrap_w * ratio))
         self._strength_lbl.setText(label_text)
-        self._strength_lbl.setStyleSheet(f"color: {color}; font-size: 11px; background: transparent;")
+        self._strength_lbl.setStyleSheet(
+            f"color: {color}; font-size: 11px; background: transparent;"
+        )
 
     def _on_preset_changed(self, _idx: int) -> None:
         days = self._exp_preset_combo.currentData()
@@ -574,10 +654,12 @@ class SecretDialog(QDialog):
     # ─── Style ───────────────────────────────────────────────
 
     def _apply_style(self) -> None:
-        """Apply theme from ui/ghost.qss if not already active on the application."""
+        """Apply theme from ui/ghost.qss if not already active on the
+        application."""
         app = QApplication.instance()
         if not self.styleSheet() and not (app and app.styleSheet()):
             from core.paths import resource_path
+
             qss_file = resource_path("ui", "ghost.qss")
             if os.path.exists(qss_file):
                 try:

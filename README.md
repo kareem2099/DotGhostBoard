@@ -1,16 +1,32 @@
 # 👻 DotGhostBoard
 
-> Advanced clipboard manager for Kali Linux — part of the [**DotSuite**](https://www.dotsuite.dev/en) toolkit.
+> Advanced clipboard manager for Kali Linux — part of the [**DotSuite**](https://dotsuite.dev/en) toolkit. **[Product page](https://dotsuite.dev/en/product/dotghostboard)**
 
-[![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://www.dotsuite.dev/en)
+[![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
 
 ![Version](https://img.shields.io/badge/version-v2.1.4-238636?style=flat-square&labelColor=0f0f0f)
 ![Codename](https://img.shields.io/badge/codename-Leviathan-238636?style=flat-square&labelColor=0f0f0f)
 ![Python](https://img.shields.io/badge/python-3.11+-238636?style=flat-square&labelColor=0f0f0f)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.6+-238636?style=flat-square&labelColor=0f0f0f)
 ![Platform](https://img.shields.io/badge/platform-Linux-238636?style=flat-square&labelColor=0f0f0f)
-![Tests](https://img.shields.io/badge/tests-694%20passed-238636?style=flat-square&labelColor=0f0f0f)
+![Tests](https://img.shields.io/badge/tests-941%20passed-238636?style=flat-square&labelColor=0f0f0f)
 ![License](https://img.shields.io/badge/license-Apache--2.0-238636?style=flat-square&labelColor=0f0f0f)
+
+## Contents
+
+- [What is DotGhostBoard?](#what-is-dotghostboard)
+- [Features](#features)
+- [Android companion](#android-companion)
+- [Project Structure](#project-structure)
+- [Requirements](#requirements)
+- [Download](#-download)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Media Vault](#media-vault)
+- [Running Tests](#running-tests)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -28,13 +44,13 @@ Think **Ditto** (Windows) or **CopyQ** (Linux) — but built for the DotSuite ec
 
 ## Features
 
-- **Text capture** — Every text you copy is saved instantly
-- **Image capture** — Screenshots and copied images saved as `.png`
+- **Text capture** — Clipboard change events capture fast copies, with polling as a fallback; leading spaces and trailing line breaks are preserved
+- **Image capture** — Screenshots and copied images are checked against capture policies before saving as `.png`; duplicate detection compares pixels
 - **Video path detection** — Detects copied file paths for `.mp4`, `.mkv`, `.avi`, and more
 - **Pin system** — Pin important items; they are protected from deletion forever
 - **Persistent storage** — SQLite database survives reboots
-- **Real-time search** — Filter your clipboard history instantly
-- **Clear history** — Wipe unpinned items in one click (pinned items always stay)
+- **Real-time search** — Combine text, tag, and collection filters; incoming clips respect the active view
+- **Clear history** — Wipe unpinned items in one click (pinned items always stay); completion is reported after deletion finishes, and failures remain visible
 - **System tray** — Lives quietly in your tray, always available
 - **Global Shortcuts** — `Ctrl+Alt+V` toggles the dashboard from anywhere; `Ctrl+Alt+Space` opens the floating Spotlight search overlay (GNOME & XFCE native)
 - **Tiling Window Manager Support (EWMH)** — Seamless cross-workspace migration upon summon (`Ctrl+Alt+V`, `dotghostboard --toggle`) on Qtile, Openbox, and EWMH-compliant window managers; migrates to your active workspace and focuses without hiding
@@ -48,19 +64,22 @@ Think **Ditto** (Windows) or **CopyQ** (Linux) — but built for the DotSuite ec
   controlled separately. Disabling desktop notifications keeps secret protection active.
 - **Unified unlock and Vault-aware protection** — By default, enter your Master Password once
   to unlock both Dashboard and Vault. Settings → Eclipse → Vault Password can enable an
-  independent password, requested immediately after Dashboard authentication. Capture waits
-  for both steps. Secret recognition is initialized before capture resumes, so
+  independent password, requested immediately after Dashboard authentication. Reviewing
+  queued captures waits for both steps. Secret recognition is initialized before replay, so
   ordinary text is recorded immediately and stored Vault values stay out of history and
   sync even with heuristic detection disabled. The Vault still auto-locks independently
   after its idle timeout; recognition continues until the application exits. Locking the
   whole session locks both. Unified unlock was introduced in v2.1.3.
 - **Dashboard auto-lock** — Optional in Settings → Eclipse: Disabled (default), 5 minutes,
   30 minutes, or 1 hour of inactivity. Locking hides Dashboard and Spotlight and clears
-  decryption keys, while protected local capture continues after the first successful
-  login. API and LAN sync stay stopped while locked. Pause Monitoring explicitly stops
-  capture, including while locked; tray status shows the difference. New suspected secrets
-  are excluded while locked until you unlock and copy again to review. The Vault keeps
-  its separate idle lock.
+  decryption keys. After one authenticated setup in the updated version, autostart records
+  copies immediately at desktop login, before entering the app password. These copies are
+  sealed with a public key; the password remains required to open history and the Vault.
+  Unlock replays pending copies through Vault recognition; stored secrets are excluded and
+  new suspected secrets are saved as encrypted Eclipse items. API and LAN sync stay stopped
+  while locked, and pending copies are never broadcast during replay. Pause Monitoring
+  explicitly stops capture; tray status shows the difference. The Vault keeps its separate
+  idle lock. Enable Launch at Startup using the updated executable.
 - **Imported-password protection** — The password field of CSV-imported records is also
   recognized independently of the full username/URL/notes record, including existing
   imports. An unreadable Vault key displays an error and exits safely without resetting data.
@@ -78,7 +97,7 @@ Think **Ditto** (Windows) or **CopyQ** (Linux) — but built for the DotSuite ec
 - **Auto-cleanup** — Configurable `max_captures` limit (default 100); oldest unpinned captures deleted from disk on startup
 - **Image viewer popup** — Full-size image preview with smooth scaling; `Ctrl+C` to copy image; `Escape` to close
 - **Copy image to clipboard** — Image items now copy actual image data (not file path) back to clipboard
-- **Drag & drop reorder** — Pinned cards show drag handle; reorder persists via `sort_order` in database
+- **Drag & drop reorder** — Reorder persists atomically via `sort_order`, including when older pages have not been loaded; pinned cards stay above unpinned cards
 - **Tag system** — Assign custom `#tags` to any item; colored chip display with rotating 6-palette colors; inline autocomplete from existing tags
 
 <img src="data/assets/1.3.0-tag.gif" width="100%" alt="Tag System Demo" />
@@ -111,7 +130,7 @@ Think **Ditto** (Windows) or **CopyQ** (Linux) — but built for the DotSuite ec
 
 - **E2EE Local Network Sync (Nexus)** — End-to-end encrypted clipboard synchronization across your local network. AES-256-GCM protection with X25519 (ECDH) handshakes.
 - **mDNS Auto-Discovery** — Zero-config discovery of peers on the same WiFi.
-- **REST API** — Token-protected local-network API for history, item pushing, and pairing workflows.
+- **REST API** — Token-protected API for history and item pushing, answering only on this machine because the token travels in plain HTTP. Pairing and peer sync stay available on the local network. Request bodies are limited to 1 MiB.
 - **CLI Companion** — `dotghost push` and `dotghost pop` from your terminal for seamless shell workflow.
 - **Secure Device Pairing** — PIN-protected handshakes to ensure unauthorized devices can't intercept your sync data.
 - **The Vault Subsystem (`Ctrl+Shift+V`)** — Dedicated encrypted drawer panel (`vault.db`) with envelope encryption (domain-separated KEK + per-database DEK), masked secrets, search filtering, category pills, constant-time deduplication, and auto-scrubbing. Features an expanded 380px drawer with a clean two-row header and an informative Empty State Tips Card.
@@ -130,16 +149,34 @@ Think **Ditto** (Windows) or **CopyQ** (Linux) — but built for the DotSuite ec
 - **Unified Password Input & Masking (`PasswordInputWidget`)** — Reusable password input with integrated `👁️ / 🙈` eye toggle, unified design system, and compact, balanced spacing across both App Session Lock and Vault Unlock screens.
 - **Modern Typography & Aesthetic** — Clean sans-serif UI typography (`Inter` / `Noto Sans`), muted dark-slate theme, refined card padding, compact 26×26 action buttons, and customizable shortcuts button in Settings.
 - **Mouse Selection Monitoring (PRIMARY Selection)** — Optional automatic capture of text highlighted with the mouse (X11 `PRIMARY` selection, Issue #2) with 450ms anti-flood debouncing and smart 3-way consolidation (forward append, backward prepend, recoil boundary trimming).
-- **Dynamic Primary-to-Clipboard Sync** — Automatically synchronizes mouse-highlighted text to the system `CLIPBOARD` buffer (`Ctrl+V`) without echo loops, so selecting text with mouse immediately enables pasting via `Ctrl+V` across any application.
+- **Dynamic Primary-to-Clipboard Sync** — Synchronizes accepted mouse selections to `CLIPBOARD` (`Ctrl+V`) without echo loops. Blocked selections and suspected or stored secrets are not mirrored automatically.
 - **Card Middle-Click to PRIMARY** — Middle-clicking any item card (`Qt.MouseButton.MiddleButton`) instantly copies its contents into the Linux `PRIMARY` selection buffer for native X11 middle-click pasting.
 - **Mouse Clip Badge (`🖱️ mouse`)** — Distinct emerald pill badge rendered on cards captured via mouse drag to easily differentiate from manual `Ctrl+C` keyboard copies.
 - **Subtle Audio Feedback** — Configurable non-blocking sound feedback on clipboard capture with 4 built-in synthesized presets (`Ghost Pop`, `Crystal Chime`, `Tactile Click`, `Cyber Beam`) and custom audio file chooser (`.wav`, `.mp3`, `.ogg`, `.flac`).
 - **Vault Multi-Format CSV Importer** — Dedicated wizard for The Vault supporting Bitwarden, KeePassXC, 1Password, Google Chrome, and generic CSV credential exports with preview table and duplicate protection.
+- **Media Vault (`Ctrl+Shift+M`)** — Encrypted library for copied images and local photos and videos, including HEIC/HEIF photos, with folders, tags, favorites, a 10 GiB default limit, and passphrase-encrypted `.dgm` backups. [Details](#media-vault).
+- **2FA Backup Code Import** — Import recovery codes from a `.txt` export (UTF-8 or UTF-16, up to 64 KiB). Detected codes are listed for review before they are saved.
+- **Token Expiry Reminders** — Tray notifications 24 hours before an API token in The Vault expires and when it does. **Remind me on my phone** shows a QR code that DotGhostBoard for Android scans to remind you there too.
+- **Crash-Safe Password Changes** — Changing or removing the master password is journaled. If the app stops midway, the next launch finishes or rolls back the change before anything else runs.
 
 **Native Desktop Integration:**
 DotGhostBoard integrates seamlessly with desktop environment dock and app launcher.
 
 <img src="data/assets/dock-icon.png" width="100%" alt="Kali Dock Integration" />
+
+---
+
+## Android companion
+
+**[DotGhostBoard for Android](https://dotsuite.dev/en/product/dotghostboard-android)** brings the encrypted history and Vault to your phone, with a privacy keyboard and an offline build that has no network permission. It's in alpha.
+
+| Shared with this app | How |
+|---|---|
+| `.vault` backups | Export on either side and import on the other. |
+| Token reminders | Scan the **Remind me on my phone** QR code. |
+| Secret detection and tags | Both apps pass the same test vectors, generated by `scripts/generate_test_vectors.py` into `tests/vectors/`. |
+
+Plans and design notes: [mobile roadmap v1.x](docs/mobile/roadmap-v1.x.md), [v2.x](docs/mobile/roadmap-v2.x.md), and the [desktop changes it needs](docs/mobile/desktop-changes.md).
 
 ---
 
@@ -170,11 +207,18 @@ DotGhostBoard/
 │   │   ├── events.py                # ClipboardEvent, CaptureDecision, Action enum
 │   │   ├── pipeline.py              # Pure policy engine (no Qt dependency)
 │   │   ├── backend.py               # ClipboardBackend Protocol
-│   │   └── backends/qt_backend.py   # Qt polling backend
+│   │   └── backends/qt_backend.py   # Qt change events, polling fallback, PRIMARY debounce
 │   ├── security/                    # Security domain layer
 │   │   ├── detector.py              # SecretDetector (regex & entropy heuristics)
 │   │   ├── auto_tagger.py           # Rules-based auto-tagging engine (Leviathan)
+│   │   ├── capture_inbox.py         # X25519-sealed captures made before unlock
+│   │   ├── credential_transaction.py# Journaled, recoverable master password changes
+│   │   ├── profile_access.py        # Profile lock between key changes and capture
 │   │   └── vault/                   # Vault: isolated vault.db + DEK envelope encryption
+│   │       ├── media_store.py       # Encrypted Media Vault storage (per-file X25519)
+│   │       ├── media_backup.py      # Passphrase-encrypted .dgm media backups
+│   │       ├── backup_codes.py      # 2FA backup code reader for .txt exports
+│   │       └── expiry_reminders.py  # Token expiry schedule and phone QR codes
 │   ├── services/                    # Business logic layer (Qt-free)
 │   │   ├── history_service.py       # Clipboard item queries, pins, tags, copy thresholds
 │   │   ├── collection_service.py    # Collection management & categorization
@@ -216,7 +260,11 @@ DotGhostBoard/
 │   │   ├── backup_dialog.py         # Passphrase modal for encrypted export & import (.vault)
 │   │   ├── csv_import_dialog.py     # CSV credential import wizard modal (Bitwarden, KeePassXC)
 │   │   ├── unlock_dialog.py         # Vault master password unlock dialog
-│   │   └── send_to_vault.py         # Bridge from clipboard cards to Vault
+│   │   ├── send_to_vault.py         # Bridge from clipboard cards to Vault
+│   │   ├── media_gallery.py         # Media Vault library window
+│   │   ├── media_capture.py         # Automatic encrypted media capture
+│   │   ├── media_viewer.py          # Photo zoom and video playback
+│   │   └── expiry_reminders.py      # Tray reminders and phone QR dialog
 │   ├── widgets/                     # Modular widget package
 │   │   ├── item_card.py             # Full clipboard card widget
 │   │   ├── stats_header.py          # Header stats bar
@@ -245,6 +293,7 @@ DotGhostBoard/
 │   └── settings.json            # Bundled default settings template
 ├── scripts/
 │   ├── generate_icon.py         # Draws ghost icon at 16/32/48/64/128/256px
+│   ├── generate_test_vectors.py # Shared crypto and detection vectors for Android
 │   ├── generate_sounds.py       # Wave audio synthesizer generating custom UI feedback presets
 │   ├── install.sh               # Autostart + shortcut + CLI symlinker
 │   ├── setup_shortcuts.py       # Desktop shortcut configurator (GNOME/XFCE)
@@ -259,6 +308,10 @@ DotGhostBoard/
 │   ├── test_media.py            # Media detection tests
 │   ├── test_runtime_dir.py      # Runtime directory tests
 │   └── test_storage.py          # Database CRUD tests
+├── docs/
+│   ├── security-model.md        # Exact guarantees, migrations, and limits
+│   ├── vault-recovery.md        # Recovery setup and restore guide
+│   └── mobile/                  # Android roadmaps and desktop changes
 ├── roadmap(v1.x).md
 ├── CHANGELOG.md
 ├── requirements.txt
@@ -274,9 +327,14 @@ DotGhostBoard/
 |------------|----------|
 | Python     | 3.11+    |
 | PyQt6      | 6.6.0+   |
-| Pillow     | 10.0.0+  |
+| Pillow     | 11.3+    |
+| pillow-heif | 1.0+ (HEIC/HEIF photos in the Media Vault) |
+| qrcode     | 8.2+ (phone reminder QR codes) |
 | cryptography | 44.0.0+ (Argon2id support) |
-| pytest     | 7.0.0+   |
+| zeroconf, requests | Any recent version |
+| pytest, pytest-qt | 7.0.0+ (tests only) |
+
+Optional: `ffmpeg` for video thumbnails, and Qt Multimedia codecs for Media Vault video playback.
 
 ---
 
@@ -424,6 +482,8 @@ sudo apt remove dotghostboard
 | Mouse Selection (PRIMARY) | Highlight text with mouse — captured automatically when enabled in Settings |
 | Middle-Click to PRIMARY | Middle-click any card to copy directly to Linux PRIMARY buffer for middle-click paste |
 | Toggle window | Press `Ctrl+Alt+V` from anywhere to show or hide the dashboard |
+| Media Vault | Press `Ctrl+Shift+M`, or open it from the sidebar |
+| The Vault | Press `Ctrl+Shift+V` |
 | Spotlight search | Press `Ctrl+Alt+Space` from anywhere for instant floating quick search |
 | Focus search | Press `Ctrl+F` inside the dashboard to search history |
 | Pin an item | Click 📌 on any card |
@@ -444,16 +504,39 @@ The Vault (`Ctrl+Shift+V`) is a physically isolated, encrypted credential storag
 * **Password Modes**: Shared mode (default) wraps the DEK using HKDF-SHA256 over the Dashboard key derived with PBKDF2-HMAC-SHA256 (600,000 rounds). An optional independent Vault password uses Argon2id (64 MiB, 3 passes, 1 lane; random 16-byte salt), with no Dashboard-password fallback. Changing modes verifies the required current passwords and preserves the DEK and secrets. New passwords require at least 12 characters; legacy passwords remain usable for authentication.
 * **Streamlined Two-Row Drawer**: Slide-out drawer with dedicated title/badge status row and independent action toolbar (`+ Add Secret`, Lock/Unlock, Export, Import, Tips).
 * **Empty State Onboarding**: Informative tips card explaining quick shortcuts (`Ctrl+Shift+V`), 30-second clipboard scrubbing, 3-version history, and expiration monitoring.
-* **Encrypted Export (`.vault`)**: Clicking `📤 Export` packages all secrets, 3-version password histories, categories, expiration dates, and an export timestamp into a standalone binary file.
+* **Encrypted Export (`.vault`)**: Clicking `📤 Export` packages all secrets, 3-version password histories, categories, expiration dates, and an export timestamp into a standalone binary file. Exports use private files and atomic replacement; archives are limited to 128 MiB.
   - **Cipher**: `AES-256-GCM` (authenticated encryption with 96-bit random nonce and 128-bit authentication tag).
   - **Key Derivation**: Version 2 uses **Argon2id (64 MiB, 3 passes, 1 lane)** with a per-backup 16-byte random salt. Import still supports version 1 PBKDF2-HMAC-SHA256 backups (100,000 rounds).
   - **Encrypted File**: The application writes an encrypted package. Protection depends on a strong passphrase and a secure device; this does not protect against malware reading an unlocked process, OS swap, or clipboard contents.
   - **Passphrase Security**: Protected by an independent passphrase chosen at export. Passphrases are never stored; backups cannot be decrypted if the passphrase is forgotten.
 * **Authenticated Import**: Clicking `📥 Import` prompts for the backup passphrase, verifies the package's cryptographic integrity tag, and imports secrets into your Vault while automatically skipping exact duplicates.
+* **CSV Import**: Password whitespace is preserved exactly, invalid text encodings are reported, and identical credentials are skipped. Import runs in the background with the dialog protected against closing until it finishes.
+* **History Protection**: Current secrets and retained previous versions stay out of clipboard history, API imports, and LAN sync. Historical reveals mask after 15 seconds; closing or cancelling the dialog clears its plaintext references.
 
 These password-mode, private-metadata, and backup-v2 changes were introduced in v2.1.3.
 See the [security model and migration notes](docs/security-model.md) for exact guarantees,
 remaining limits, and files required for recovery.
+
+### Media Vault
+
+Open **Media Vault** from the sidebar or press **Ctrl+Shift+M**. After
+upgrading, unlock The Vault once to enable encrypted media capture. With a
+master password configured, copied images and local photo/video files now go
+directly to this library, including after desktop login while the Vault is
+locked. Pausing clipboard monitoring also pauses automatic media capture.
+
+Import or drop files, double-click a photo to zoom or a video to play, and
+use folders, tags or favorites to organize the library. Playback depends on
+the installed Qt multimedia codecs. **Library → Move media from history**
+verifies each encrypted copy before removing its old card. Missing originals
+stay in history. Files outside the app's capture and pin folders stay in place.
+
+The default logical storage limit is 10 GiB. Adjust it under **Library →
+Storage limit**. Interrupted local-file imports retry after unlocking if the
+original file is still available and unchanged. Use **Library → Back up
+media** and **Restore media backup** for portable, passphrase-encrypted
+`.dgm` archives containing the actual files. Existing text Vault backups
+cover text records separately.
 
 ### Window Manager & Multi-Workspace Compatibility
 
@@ -476,10 +559,8 @@ QT_QPA_PLATFORM=offscreen DOTGHOST_FORCE_WAYLAND=1 python3 -m pytest
 
 Latest verification (headless Qt):
 ```text
-694 passed
+941 passed
 ```
-
-<img src="data/assets/tests-passed.png" width="100%" alt="Tests Output" />
 
 ---
 
@@ -534,9 +615,12 @@ Apache 2.0 — see [`LICENSE`](LICENSE) for details.
 
 ## Part of DotSuite
 
-DotGhostBoard is one tool in the **[DotSuite](https://www.dotsuite.dev/en)** collection — a suite of modern, lightweight, and privacy-focused productivity tools built for Linux power users.
+DotGhostBoard is one tool in the **[DotSuite](https://dotsuite.dev/en)** collection — a suite of modern, lightweight, and privacy-focused productivity tools built for Linux power users.
 
-🌐 **Ecosystem Website:** [https://www.dotsuite.dev/en](https://www.dotsuite.dev/en)
+🌐 **Product page:** [https://dotsuite.dev/en/product/dotghostboard](https://dotsuite.dev/en/product/dotghostboard)  
+📱 **Android companion:** [https://dotsuite.dev/en/product/dotghostboard-android](https://dotsuite.dev/en/product/dotghostboard-android)  
+🧭 **All DotSuite tools:** [https://dotsuite.dev/en](https://dotsuite.dev/en)  
+🔒 **Privacy policy:** [https://dotsuite.dev/en/dotghostboard/privacy](https://dotsuite.dev/en/dotghostboard/privacy)
 
 > DotEnv · DotCommand · DotSense · DotFetch · DotShare · DotScramble · **DotGhostBoard**
 

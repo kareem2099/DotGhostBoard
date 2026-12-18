@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "argon2id_profile": {
+    "memory_kib": 65536,
+    "iterations": 3,
+    "lanes": 1,
+    "length": 32
+  },
+  "argon2id": [
+    {
+      "name": "ascii",
+      "password": "correct-horse-battery-staple",
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "key": "9acedbbff8ce68cae902e239bdccd32578ccc20eb9054e679f9b8cf5a9f0e19a"
+    },
+    {
+      "name": "arabic_nfc",
+      "password": "كلمة مرور آمنة جدا",
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "key": "10af41672ed6a3f991506d5d42b3263ee81422d8ac44fdf4c262565e2da1d8da"
+    },
+    {
+      "name": "arabic_nfd",
+      "password": "كلمة مرور آمنة جدا",
+      "salt": "AAECAwQFBgcICQoLDA0ODw==",
+      "key": "2f28094f7d79af88c7cecb15c203876afcc4673d1827228d86d87ec762c95181"
+    }
+  ],
+  "vault_key_hkdf": [
+    {
+      "base_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "info": "dotghostboard:vault:v2",
+      "key": "989d713affa3f1fcfb10dc9beac13d945662bd6a2ddf78994356384a4f984168"
+    }
+  ],
+  "aes_gcm": [
+    {
+      "name": "no_aad",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "aad": null,
+      "plaintext": "plain text",
+      "token": "ZGVmZ2hpamtsbW5vOHe_DxfJIvtGFn0jg60HDciRQ44LxiisTUA="
+    },
+    {
+      "name": "vault_item_aad",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "aad": "dotghostboard:vault:item:v2:7",
+      "plaintext": "سر 👻",
+      "token": "ZGVmZ2hpamtsbW5vkKgG11kZyQ-Fj-CWQanHA-aJR4ZpkBdVQQ=="
+    },
+    {
+      "name": "vault_history_aad",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "aad": "dotghostboard:vault:history:v2:7:3",
+      "plaintext": "old value",
+      "token": "ZGVmZ2hpamtsbW5vJ3e6Rg-IOutbQQh0oSZEPkWJxrajrXLaWQ=="
+    }
+  ]
+}

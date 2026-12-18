@@ -3,7 +3,8 @@ Eclipse Crypto Engine — AES-256-GCM authenticated encryption
 DotGhostBoard v1.4.0
 ────────────────────────────────────────────────────────────
 All secrets are encrypted with AES-256-GCM.
-Key derivation: PBKDF2-SHA256 with 600 000 iterations + per-install random salt.
+Key derivation: PBKDF2-SHA256 with 600 000 iterations + per-install random
+salt.
 The salt is stored at ~/.config/dotghostboard/eclipse.salt
 The verifier is at   ~/.config/dotghostboard/eclipse.verify
 """
@@ -17,18 +18,21 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
-# ── Paths ─────────────────────────────────────────────────────────────────────
-_DEFAULT_HOME = os.path.join(os.path.expanduser("~"), ".config", "dotghostboard")
-_CFG_DIR      = os.getenv("DOTGHOST_HOME", _DEFAULT_HOME)
-_SALT_FILE   = os.path.join(_CFG_DIR, "eclipse.salt")
+# ── Paths ───────────────────────────────────────────────────────────────
+_DEFAULT_HOME = os.path.join(
+    os.path.expanduser("~"), ".config", "dotghostboard"
+)
+_CFG_DIR = os.getenv("DOTGHOST_HOME", _DEFAULT_HOME)
+_SALT_FILE = os.path.join(_CFG_DIR, "eclipse.salt")
 _VERIFY_FILE = os.path.join(_CFG_DIR, "eclipse.verify")
 
-_VERIFY_TOKEN = "DOTGHOST_ECLIPSE_OK"   # plaintext stored in verifier
-_KDF_ITER     = 600_000                  # PBKDF2 iteration count
-_NONCE_SIZE   = 12                       # GCM standard nonce (96-bit)
+_VERIFY_TOKEN = "DOTGHOST_ECLIPSE_OK"  # plaintext stored in verifier
+_KDF_ITER = 600_000  # PBKDF2 iteration count
+_NONCE_SIZE = 12  # GCM standard nonce (96-bit)
 
 
-# ── Salt management ───────────────────────────────────────────────────────────
+# ── Salt management ─────────────────────────────────────────────────────
+
 
 def _load_or_create_salt() -> bytes:
     """Load existing per-install salt, or generate and persist a new one."""
@@ -48,7 +52,10 @@ def _load_or_create_salt() -> bytes:
         return data
 
     if os.path.exists(_VERIFY_FILE):
-        raise RuntimeError('Eclipse salt is missing; refusing to replace an existing credential salt.')
+        raise RuntimeError(
+            "Eclipse salt is missing; refusing to replace an existing "
+            "credential salt."
+        )
 
     # Generate fresh 256-bit salt only if file does not exist
     salt = os.urandom(32)
@@ -61,7 +68,8 @@ def _load_or_create_salt() -> bytes:
     return salt
 
 
-# ── Key Derivation ────────────────────────────────────────────────────────────
+# ── Key Derivation ──────────────────────────────────────────────────────
+
 
 def derive_key(password: str) -> bytes:
     """
@@ -71,7 +79,7 @@ def derive_key(password: str) -> bytes:
     across sessions as long as eclipse.salt is not deleted.
     """
     salt = _load_or_create_salt()
-    kdf  = PBKDF2HMAC(
+    kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
         length=32,
         salt=salt,
@@ -82,11 +90,15 @@ def derive_key(password: str) -> bytes:
 
 def derive_vault_key(password: str) -> bytes:
     """
-    Derive a domain-separated 256-bit AES key for The Vault (v2.x) from *password*.
+    Derive a domain-separated 256-bit AES key for The Vault (v2.x) from
+    *password*.
 
-    Uses HKDF-SHA256 with info context b"dotghostboard:vault:v2" over the base key.
-    The contexts use different keys. In shared-password mode the Vault key remains
-    derivable from the Eclipse session key; it is not an independent credential.
+    Uses HKDF-SHA256 with info context b"dotghostboard:vault:v2" over the
+    base key.
+    The contexts use different keys. In shared-password mode the Vault key
+    remains
+    derivable from the Eclipse session key; it is not an independent
+    credential.
     """
     return derive_vault_key_from_session_key(derive_key(password))
 
@@ -94,13 +106,16 @@ def derive_vault_key(password: str) -> bytes:
 def derive_vault_key_from_session_key(base_key: bytes) -> bytes:
     """Apply the existing Vault HKDF to an authenticated Eclipse session key.
 
-    Produces exactly the same KEK as derive_vault_key(password), without retaining
+    Produces exactly the same KEK as derive_vault_key(password), without
+    retaining
     the password or changing the Vault's encryption format.
     """
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
     if len(base_key) != 32:
-        raise ValueError("An Eclipse session key must contain exactly 32 bytes.")
+        raise ValueError(
+            "An Eclipse session key must contain exactly 32 bytes."
+        )
     hkdf = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
@@ -119,9 +134,12 @@ def secure_zero(buf: bytearray) -> None:
             buf[i] = 0
 
 
-# ── AES-256-GCM ───────────────────────────────────────────────────────────────
+# ── AES-256-GCM ─────────────────────────────────────────────────────────
 
-def encrypt(plaintext: str, key: bytes, associated_data: bytes | None = None) -> str:
+
+def encrypt(
+    plaintext: str, key: bytes, associated_data: bytes | None = None
+) -> str:
     """
     Encrypt *plaintext* string with AES-256-GCM.
 
@@ -130,12 +148,16 @@ def encrypt(plaintext: str, key: bytes, associated_data: bytes | None = None) ->
 
     Returns a URL-safe base64 string safe to store in SQLite TEXT columns.
     """
-    nonce      = os.urandom(_NONCE_SIZE)
-    ciphertext = AESGCM(key).encrypt(nonce, plaintext.encode("utf-8"), associated_data)
+    nonce = os.urandom(_NONCE_SIZE)
+    ciphertext = AESGCM(key).encrypt(
+        nonce, plaintext.encode("utf-8"), associated_data
+    )
     return base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
 
 
-def decrypt(token: str, key: bytes, associated_data: bytes | None = None) -> str:
+def decrypt(
+    token: str, key: bytes, associated_data: bytes | None = None
+) -> str:
     """
     Decrypt a token produced by encrypt().
 
@@ -143,19 +165,27 @@ def decrypt(token: str, key: bytes, associated_data: bytes | None = None) -> str
         ValueError — wrong key, truncated data, or tampered ciphertext.
     """
     try:
-        raw            = base64.urlsafe_b64decode(token.encode("ascii"))
-        nonce, ct      = raw[:_NONCE_SIZE], raw[_NONCE_SIZE:]
+        raw = base64.urlsafe_b64decode(token.encode("ascii"))
+        nonce, ct = raw[:_NONCE_SIZE], raw[_NONCE_SIZE:]
         plaintext_bytes = AESGCM(key).decrypt(nonce, ct, associated_data)
         return plaintext_bytes.decode("utf-8")
     except Exception as exc:
-        raise ValueError("Decryption failed — wrong key or corrupted data") from exc
+        raise ValueError(
+            "Decryption failed — wrong key or corrupted data"
+        ) from exc
 
 
-# ── Master Password ───────────────────────────────────────────────────────────
+# ── Master Password ─────────────────────────────────────────────────────
+
 
 def has_master_password() -> bool:
     """Return True if a master password has been configured."""
-    return os.path.exists(_VERIFY_FILE)
+    from pathlib import Path
+
+    profile = Path(_CFG_DIR)
+    return (os.path.lexists(_VERIFY_FILE) or os.path.lexists(_SALT_FILE)
+            or (profile / "capture-inbox-key.json").exists()
+            or (profile / "credential-change.pending").exists())
 
 
 def save_master_password(password: str) -> None:
@@ -170,27 +200,20 @@ def save_master_password(password: str) -> None:
         ValueError — if the new password fails the 12-character policy.
     """
     from core.security.passwords import validate_new_password
+
     validate_new_password(password)
-    key   = derive_key(password)
+    key = derive_key(password)
     token = encrypt(_VERIFY_TOKEN, key)
     os.makedirs(_CFG_DIR, mode=0o700, exist_ok=True)
     write_verifier(token)
 
 
 def write_verifier(token: str) -> None:
-    """Atomically replace a verifier; never leave a truncated file on write failure."""
-    import tempfile
-    descriptor, temporary = tempfile.mkstemp(prefix=".verifier-", dir=_CFG_DIR)
-    try:
-        with os.fdopen(descriptor, "w", encoding="ascii") as f:
-            os.fchmod(f.fileno(), 0o600)
-            f.write(token)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temporary, _VERIFY_FILE)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    """Atomically replace a verifier; never leave a truncated file on write
+    failure."""
+    from core.security.vault.recovery_archive import atomic_write
+
+    atomic_write(_VERIFY_FILE, token.encode("ascii"))
 
 
 def verify_password(password: str) -> bool:
@@ -203,7 +226,7 @@ def verify_password(password: str) -> bool:
     try:
         with open(_VERIFY_FILE, encoding="ascii") as f:
             stored = f.read().strip()
-        key    = derive_key(password)
+        key = derive_key(password)
         result = decrypt(stored, key)
         return result == _VERIFY_TOKEN
     except Exception:

@@ -6,14 +6,18 @@ from core.storage.repositories import clips
 
 
 @pytest.mark.parametrize("via_symlink", [False, True])
-def test_media_helpers_reject_sibling_directory(tmp_path, monkeypatch, via_symlink):
+def test_media_helpers_reject_sibling_directory(
+    tmp_path, monkeypatch, via_symlink
+):
     allowed = tmp_path / "captures"
     sibling = tmp_path / "captures-backup"
     allowed.mkdir()
     sibling.mkdir()
     outside = sibling / "image.png"
     outside.write_bytes(b"keep this file")
-    monkeypatch.setattr(clips, "_get_allowed_media_roots", lambda: [str(allowed)])
+    monkeypatch.setattr(
+        clips, "_get_allowed_media_roots", lambda: [str(allowed)]
+    )
     candidate = outside
     if via_symlink:
         candidate = allowed / "outside.png"
@@ -31,7 +35,9 @@ def test_media_helpers_accept_files_inside_root(tmp_path, monkeypatch):
     allowed.mkdir()
     inside = allowed / "image.png"
     inside.write_bytes(b"temporary capture")
-    monkeypatch.setattr(clips, "_get_allowed_media_roots", lambda: [str(allowed)])
+    monkeypatch.setattr(
+        clips, "_get_allowed_media_roots", lambda: [str(allowed)]
+    )
     assert clips._get_safe_image_path(str(inside)) == str(inside)
     assert clips._get_file_hash(str(inside)) is not None
     assert clips._safe_remove_file(str(inside)) is True

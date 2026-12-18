@@ -28,17 +28,22 @@ logger = logging.getLogger(__name__)
 
 class VaultController(QObject):
     """
-    Controller coordinating between the VaultService backend and the VaultPanel UI.
-    Dispatches Qt signals for state changes and enforces secure in-memory handling.
+    Controller coordinating between the VaultService backend and the
+    VaultPanel UI.
+    Dispatches Qt signals for state changes and enforces secure in-memory
+    handling.
     """
 
     vault_unlocked = pyqtSignal()
     vault_locked = pyqtSignal()
     secrets_changed = pyqtSignal()
-    secret_revealed = pyqtSignal(int)        # item_id (never emit plaintext over signal bus)
-    secret_copy_starting = pyqtSignal()     # emitted immediately before clipboard.setText()
-    secret_copied = pyqtSignal(int)          # item_id
-    history_item_removed = pyqtSignal(int)  # item_id removed from clipboard history by vault sweep
+    # item_id (never emit plaintext over signal bus)
+    secret_revealed = pyqtSignal(int)
+    # emitted immediately before clipboard.setText()
+    secret_copy_starting = pyqtSignal()
+    secret_copied = pyqtSignal(int)  # item_id
+    # item_id removed from clipboard history by vault sweep
+    history_item_removed = pyqtSignal(int)
     status_message = pyqtSignal(str)
     recovery_backup_failed = pyqtSignal()
     panel_visibility_changed = pyqtSignal(bool)
@@ -49,12 +54,16 @@ class VaultController(QObject):
         parent: Optional[QObject] = None,
     ):
         super().__init__(parent)
-        self._service = vault_service if vault_service is not None else VaultService()
+        self._service = (
+            vault_service if vault_service is not None else VaultService()
+        )
         self._pending_clipboard_hash: Optional[str] = None
 
         self._clipboard_scrub_timer = QTimer(self)
         self._clipboard_scrub_timer.setSingleShot(True)
-        self._clipboard_scrub_timer.timeout.connect(self._on_clipboard_scrub_timeout)
+        self._clipboard_scrub_timer.timeout.connect(
+            self._on_clipboard_scrub_timeout
+        )
 
         self._idle_timer = QTimer(self)
         self._idle_timer.setSingleShot(True)
@@ -63,7 +72,7 @@ class VaultController(QObject):
         self._recovery_timer.setInterval(60_000)
         self._recovery_timer.timeout.connect(self._check_recovery)
         self._recovery_timer.start()
-        self._last_recovery_error = ''
+        self._last_recovery_error = ""
 
     def _check_recovery(self):
         self._service.recovery.tick()
@@ -72,7 +81,7 @@ class VaultController(QObject):
     def _report_recovery_error(self):
         error = self._service.recovery.error
         if error and error != self._last_recovery_error:
-            self.status_message.emit('⚠ ' + error)
+            self.status_message.emit("⚠ " + error)
             self.recovery_backup_failed.emit()
         self._last_recovery_error = error
 
@@ -99,11 +108,14 @@ class VaultController(QObject):
             self.on_session_unlocked()
             self.status_message.emit("🔓 The Vault unlocked ✓")
         else:
-            self.status_message.emit("⚠ Failed to unlock The Vault: Incorrect password.")
+            self.status_message.emit(
+                "⚠ Failed to unlock The Vault: Incorrect password."
+            )
         return success
 
     def on_session_unlocked(self) -> None:
-        """Adopt a Vault opened by session authentication, including its timer/UI."""
+        """Adopt a Vault opened by session authentication, including its
+        timer/UI."""
         if self.is_unlocked:
             self.touch()
             self.vault_unlocked.emit()
@@ -164,7 +176,9 @@ class VaultController(QObject):
         Update an existing secret's metadata or payload.
         """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Cannot update secret: Vault is locked.")
+            self.status_message.emit(
+                "⚠ Cannot update secret: Vault is locked."
+            )
             raise VaultLockedError("Vault is locked.")
 
         clean_title = title.strip() if title is not None else None
@@ -191,10 +205,13 @@ class VaultController(QObject):
         so the secret is not left orphaned in the public dashboard.
         """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Cannot delete secret: Vault is locked.")
+            self.status_message.emit(
+                "⚠ Cannot delete secret: Vault is locked."
+            )
             raise VaultLockedError("Vault is locked.")
 
-        # Decrypt the secret in-memory before deleting so we can match against history
+        # Decrypt the secret in-memory before deleting so we can match against
+        # history
         plaintext: str | None = None
         try:
             plaintext = self._service.get_secret(item_id)
@@ -203,10 +220,12 @@ class VaultController(QObject):
 
         success = self._service.delete_secret(item_id)
         if success:
-            # Sweep clipboard history for any matching plain-text copy and remove it
+            # Sweep clipboard history for any matching plain-text copy and
+            # remove it
             if plaintext:
                 try:
                     from core import storage
+
                     history_item = storage.get_item_by_content(plaintext)
                     if history_item:
                         storage.delete_item(
@@ -216,11 +235,14 @@ class VaultController(QObject):
                         )
                         self.history_item_removed.emit(history_item["id"])
                         logger.debug(
-                            "Removed matching history item id=%s after Vault deletion",
+                            "Removed matching history item id=%s after "
+                            "Vault deletion",
                             history_item["id"],
                         )
                 except Exception as exc:
-                    logger.warning("Could not sweep history after Vault deletion: %s", exc)
+                    logger.warning(
+                        "Could not sweep history after Vault deletion: %s", exc
+                    )
 
             self.secrets_changed.emit()
             self.status_message.emit("Secret deleted from Vault")
@@ -228,48 +250,65 @@ class VaultController(QObject):
 
     def reveal_secret(self, item_id: int) -> Optional[str]:
         """
-        Decrypt and return a secret payload in-memory for ephemeral card display.
+        Decrypt and return a secret payload in-memory for ephemeral card
+        display.
         Catches decryption errors gracefully.
         """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Vault is locked — unlock first to reveal.")
+            self.status_message.emit(
+                "⚠ Vault is locked — unlock first to reveal."
+            )
             return None
 
         try:
             plaintext = self._service.get_secret(item_id)
         except Exception as exc:
             logger.error("Failed to decrypt secret id=%s: %s", item_id, exc)
-            self.status_message.emit("⚠ Decryption error: Failed to retrieve secret.")
+            self.status_message.emit(
+                "⚠ Decryption error: Failed to retrieve secret."
+            )
             return None
 
         if plaintext is not None:
             self.secret_revealed.emit(item_id)
-            self.status_message.emit("Secret revealed in-memory (hidden on lock)")
+            self.status_message.emit(
+                "Secret revealed in-memory (hidden on lock)"
+            )
         else:
-            self.status_message.emit("⚠ Secret not found or failed to decrypt.")
+            self.status_message.emit(
+                "⚠ Secret not found or failed to decrypt."
+            )
         return plaintext
 
     def copy_secret(self, item_id: int, auto_clear_seconds: int = 30) -> bool:
         """
-        Decrypt secret in-memory, notify watcher to prevent capture into clips history,
+        Decrypt secret in-memory, notify watcher to prevent capture into
+        clips history,
         and schedule auto-scrub of system clipboard.
         """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Vault is locked — unlock first to copy.")
+            self.status_message.emit(
+                "⚠ Vault is locked — unlock first to copy."
+            )
             return False
 
         try:
             plaintext = self._service.get_secret(item_id)
         except Exception as exc:
-            logger.error("Failed to decrypt secret id=%s for copy: %s", item_id, exc)
-            self.status_message.emit("⚠ Decryption error: Failed to copy secret.")
+            logger.error(
+                "Failed to decrypt secret id=%s for copy: %s", item_id, exc
+            )
+            self.status_message.emit(
+                "⚠ Decryption error: Failed to copy secret."
+            )
             return False
 
         if plaintext is None:
             self.status_message.emit("⚠ Failed to decrypt secret for copy.")
             return False
 
-        # 1. Announce intent to copy secret so ClipboardWatcher marks self-paste
+        # 1. Announce intent to copy secret so ClipboardWatcher marks
+        # self-paste
         self.secret_copy_starting.emit()
 
         # 2. Put plaintext into clipboard with password manager hint
@@ -279,20 +318,30 @@ class VaultController(QObject):
             md.setText(plaintext)
             md.setData("x-kde-passwordManagerHint", b"secret")
             clipboard.setMimeData(md)
-            self._schedule_clipboard_auto_clear(plaintext, timeout_ms=auto_clear_seconds * 1000)
+            self._schedule_clipboard_auto_clear(
+                plaintext, timeout_ms=auto_clear_seconds * 1000
+            )
             self.secret_copied.emit(item_id)
-            self.status_message.emit(f"Secret copied to clipboard (auto-clears in {auto_clear_seconds}s) ✓")
+            self.status_message.emit(
+                "Secret copied to clipboard (auto-clears in "
+                f"{auto_clear_seconds}"
+                "s) ✓"
+            )
             return True
         return False
 
-    def _schedule_clipboard_auto_clear(self, plaintext: str, timeout_ms: int = 30_000) -> None:
-        """Store only SHA-256 digest of copied secret and start auto-clear countdown."""
+    def _schedule_clipboard_auto_clear(
+        self, plaintext: str, timeout_ms: int = 30_000
+    ) -> None:
+        """Store only SHA-256 digest of copied secret and start auto-clear
+        countdown."""
         expected_hash = hashlib.sha256(plaintext.encode("utf-8")).hexdigest()
         self._pending_clipboard_hash = expected_hash
         self._clipboard_scrub_timer.start(timeout_ms)
 
     def _on_clipboard_scrub_timeout(self) -> None:
-        """Scrub clipboard only if it still contains the secret (matched via digest)."""
+        """Scrub clipboard only if it still contains the secret (matched via
+        digest)."""
         if not self._pending_clipboard_hash:
             return
         clipboard = QApplication.clipboard()
@@ -300,7 +349,9 @@ class VaultController(QObject):
             current_text = clipboard.text()
             cur_hash = hashlib.sha256(current_text.encode("utf-8")).hexdigest()
             if cur_hash == self._pending_clipboard_hash:
-                clipboard.clear()  # clear() alone is sufficient; setText("") would create a new MimeData
+                # clear() alone is sufficient; setText("") would create a new
+                # MimeData
+                clipboard.clear()
                 self.status_message.emit("Clipboard cleared")
         self._pending_clipboard_hash = None
 
@@ -310,10 +361,16 @@ class VaultController(QObject):
         search_query: str = "",
     ) -> list[VaultSummary]:
         """
-        Retrieve secret metadata summaries with optional category and search filter.
-        Locked listings expose placeholders; private metadata requires the Vault key.
+        Retrieve secret metadata summaries with optional category and search
+        filter.
+        Locked listings expose placeholders; private metadata requires the
+        Vault key.
         """
-        cat = category.strip().lower() if category and category != "all" else None
+        cat = (
+            category.strip().lower()
+            if category and category != "all"
+            else None
+        )
         summaries = self._service.list_secrets(category=cat)
         if search_query:
             q = search_query.strip().lower()
@@ -322,24 +379,33 @@ class VaultController(QObject):
 
     def count(self, category: Optional[str] = None) -> int:
         """Return total secret count for category."""
-        cat = category.strip().lower() if category and category != "all" else None
+        cat = (
+            category.strip().lower()
+            if category and category != "all"
+            else None
+        )
         return self._service.count(category=cat)
 
     def find_duplicate(self, plaintext: str) -> Optional[VaultSummary]:
         """
-        Search in-memory for an existing secret matching plaintext using constant-time comparison.
+        Search in-memory for an existing secret matching plaintext using
+        constant-time comparison.
         Returns VaultSummary if found, None if not found or if Vault is locked.
-        Safe against offline brute-force attacks by keeping search in-memory only.
+        Safe against offline brute-force attacks by keeping search in-memory
+        only.
         """
         return self._service.find_duplicate(plaintext)
 
     def copy_text(self, text: str, auto_clear_seconds: int = 30) -> bool:
         """
-        Copy arbitrary sensitive plaintext (e.g. historical secret) with self-paste
+        Copy arbitrary sensitive plaintext (e.g. historical secret) with
+        self-paste
         suppression, password-manager hint, and auto-scrub.
         """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Vault is locked — unlock first to copy.")
+            self.status_message.emit(
+                "⚠ Vault is locked — unlock first to copy."
+            )
             return False
 
         self.secret_copy_starting.emit()
@@ -349,20 +415,32 @@ class VaultController(QObject):
             md.setText(text)
             md.setData("x-kde-passwordManagerHint", b"secret")
             clipboard.setMimeData(md)
-            self._schedule_clipboard_auto_clear(text, timeout_ms=auto_clear_seconds * 1000)
-            self.status_message.emit(f"Secret copied to clipboard (auto-clears in {auto_clear_seconds}s) ✓")
+            self._schedule_clipboard_auto_clear(
+                text, timeout_ms=auto_clear_seconds * 1000
+            )
+            self.status_message.emit(
+                "Secret copied to clipboard (auto-clears in "
+                f"{auto_clear_seconds}"
+                "s) ✓"
+            )
             return True
         return False
 
     def get_secret_history(self, item_id: int) -> list[dict]:
-        """Fetch historical plaintext versions for a secret (in-memory only)."""
+        """
+        Fetch historical plaintext versions for a secret (in-memory only).
+        """
         if not self.is_unlocked:
-            self.status_message.emit("⚠ Vault is locked — unlock first to view history.")
+            self.status_message.emit(
+                "⚠ Vault is locked — unlock first to view history."
+            )
             return []
         try:
             return self._service.get_secret_history(item_id)
         except Exception as exc:
-            logger.error("Failed to fetch history for secret id=%s: %s", item_id, exc)
+            logger.error(
+                "Failed to fetch history for secret id=%s: %s", item_id, exc
+            )
             return []
 
     def restore_secret_history(self, item_id: int, history_id: int) -> bool:
@@ -389,11 +467,14 @@ class VaultController(QObject):
             raise VaultLockedError("Vault is locked.")
 
         from core.security.vault.backup import export_vault_package
+        from core.security.vault.recovery_archive import atomic_write
+
         data = export_vault_package(self._service, passphrase)
-        with open(file_path, "wb") as f:
-            f.write(data)
+        atomic_write(file_path, data)
         count = self._service.count()
-        self.status_message.emit(f"Vault exported successfully ({count} items) ✓")
+        self.status_message.emit(
+            f"Vault exported successfully ({count} items) ✓"
+        )
         return count
 
     def import_vault(self, passphrase: str, file_path: str) -> dict[str, int]:
@@ -405,14 +486,21 @@ class VaultController(QObject):
             self.status_message.emit("⚠ Cannot import: Vault is locked.")
             raise VaultLockedError("Vault is locked.")
 
-        with open(file_path, "rb") as f:
-            data = f.read()
+        from core.security.vault.backup import (
+            MAX_PACKAGE_BYTES,
+            import_vault_package,
+        )
 
-        from core.security.vault.backup import import_vault_package
+        with open(file_path, "rb") as f:
+            data = f.read(MAX_PACKAGE_BYTES + 1)
         result = import_vault_package(self._service, data, passphrase)
         if result["imported_count"] > 0:
             self.secrets_changed.emit()
         self.status_message.emit(
-            f"Imported {result['imported_count']} secrets ({result['skipped_count']} skipped) ✓"
+            "Imported "
+            f"{result['imported_count']}"
+            " secrets ("
+            f"{result['skipped_count']}"
+            " skipped) ✓"
         )
         return result

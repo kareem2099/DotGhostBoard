@@ -34,12 +34,13 @@ class SyncController(QObject):
     Behavioral controller for peer pairing, network discovery,
     API server lifecycle, and background synchronization.
     """
-    peer_paired = pyqtSignal(str)                # node_id
-    peer_unpaired = pyqtSignal(str)              # node_id
-    peer_discovered = pyqtSignal(dict)           # device data dict
-    peer_removed = pyqtSignal(str)               # node_id
+
+    peer_paired = pyqtSignal(str)  # node_id
+    peer_unpaired = pyqtSignal(str)  # node_id
+    peer_discovered = pyqtSignal(dict)  # device data dict
+    peer_removed = pyqtSignal(str)  # node_id
     sync_received_signal = pyqtSignal(int, str)  # item_id, text
-    api_text_received = pyqtSignal(int, str)     # item_id, text
+    api_text_received = pyqtSignal(int, str)  # item_id, text
     status_message = pyqtSignal(str)
 
     def __init__(
@@ -84,7 +85,9 @@ class SyncController(QObject):
         return self._active_pairing_dialogs
 
     def _setup_widget(self):
-        self._devices_list.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self._devices_list.itemDoubleClicked.connect(
+            self._on_item_double_clicked
+        )
 
     # ──────────────────────────────────────────
     # Sync Engine Lifecycle
@@ -119,7 +122,12 @@ class SyncController(QObject):
             return
 
         self._api_thread = APIServerThread(
-            port, token, node_id, device_name, parent=self
+            port,
+            token,
+            node_id,
+            device_name,
+            parent=self,
+            text_allowed=self._public_text_allowed,
         )
         self._api_thread.new_text_received.connect(self._on_api_new_text)
         self._api_thread.pairing_requested.connect(self._on_pairing_requested)
@@ -144,7 +152,10 @@ class SyncController(QObject):
         if is_locked:
             return
 
-        if self._discovery_thread is not None and self._discovery_thread.isRunning():
+        if (
+            self._discovery_thread is not None
+            and self._discovery_thread.isRunning()
+        ):
             return
 
         port = self._settings.get("api_port", 9090)
@@ -154,15 +165,20 @@ class SyncController(QObject):
         self._discovery_thread = DotGhostDiscovery(
             port, device_name, node_id, parent=self
         )
-        self._discovery_thread.signals.device_discovered.connect(self.add_or_update_device)
-        self._discovery_thread.signals.device_removed.connect(self.remove_device)
+        self._discovery_thread.signals.device_discovered.connect(
+            self.add_or_update_device
+        )
+        self._discovery_thread.signals.device_removed.connect(
+            self.remove_device
+        )
         self._discovery_thread.start()
 
     def stop_discovery(self, timeout_ms: int = 2000):
         """Stop and wait for the discovery thread."""
         if self._discovery_thread:
             self._discovery_thread.stop()
-            self._discovery_thread.wait(timeout_ms)
+            if not self._discovery_thread.wait(timeout_ms):
+                self._discovery_thread.wait()
             self._discovery_thread = None
 
     # ──────────────────────────────────────────
@@ -175,6 +191,12 @@ class SyncController(QObject):
         self.init_sync_engine(is_locked=False)
         self.start_api_server(is_locked=False)
         self.start_discovery(is_locked=False)
+
+    def apply_settings(self, settings: dict, *, is_locked: bool = False):
+        """Restart network services with the newly saved configuration."""
+        self.stop_all()
+        self._settings = settings
+        self.start_all(is_locked=is_locked)
 
     def stop_all(self, timeout_ms: int = 2000):
         """Stop all background sync and discovery services."""
@@ -190,8 +212,8 @@ class SyncController(QObject):
 
     def _on_sync_received(self, item_id: int, text: str):
         self.sync_received_signal.emit(item_id, text)
-        msg = f"📥 Synced from peer: {text[:40]}..." if len(text) > 40 else f"📥 Synced: {text}"
-        self.status_message.emit(msg)
+        # Never show the synced text itself, which may be private.
+        self.status_message.emit("📥 Item synced from a paired device")
 
     def _on_pairing_requested(self, node_id: str, device_name: str):
         salt = None
@@ -224,7 +246,9 @@ class SyncController(QObject):
 
     def _on_pairing_completed(self, node_id: str, device_name: str):
         self.status_message.emit(f"Successfully paired with {device_name}!")
-        self.add_or_update_device(node_id, {"device_name": device_name, "ip": "paired", "port": 0})
+        self.add_or_update_device(
+            node_id, {"device_name": device_name, "ip": "paired", "port": 0}
+        )
         if node_id in self._active_pairing_dialogs:
             self._active_pairing_dialogs[node_id].mark_completed()
         self.peer_paired.emit(node_id)
@@ -236,7 +260,20 @@ class SyncController(QObject):
 
     def broadcast_text(self, text: str) -> None:
         """Broadcast text item to connected trusted peers."""
-        self._service.push_text(text)
+        if self._public_text_allowed(text):
+            self._service.push_text(text)
+
+    def _public_text_allowed(self, text: str) -> bool:
+        security = getattr(self._parent_window, "security_service", None)
+        if security is None:
+            return True
+        try:
+            return (
+                not security.is_locked
+                and security.vault.match_clipboard_secret(text) is False
+            )
+        except Exception:
+            return False
 
     def add_or_update_device(self, node_id: str, data: dict) -> None:
         """Called when a device is discovered on the local network."""
@@ -245,13 +282,17 @@ class SyncController(QObject):
             if item.data(Qt.ItemDataRole.UserRole) == node_id:
                 # Device already in list, update data
                 item.setData(Qt.ItemDataRole.UserRole + 1, data)
-                item.setToolTip(f"ID: {node_id}\nIP: {data.get('ip')}:{data.get('port')}")
+                item.setToolTip(
+                    f"ID: {node_id}\nIP: {data.get('ip')}:{data.get('port')}"
+                )
                 return
 
         item = QListWidgetItem(f"📱 {data.get('device_name', 'Device')}")
         item.setData(Qt.ItemDataRole.UserRole, node_id)
         item.setData(Qt.ItemDataRole.UserRole + 1, data)
-        item.setToolTip(f"ID: {node_id}\nIP: {data.get('ip')}:{data.get('port')}")
+        item.setToolTip(
+            f"ID: {node_id}\nIP: {data.get('ip')}:{data.get('port')}"
+        )
 
         if self._service.is_peer_trusted(node_id):
             item.setText(f"🔒 {data.get('device_name', 'Device')}")
@@ -299,10 +340,14 @@ class SyncController(QObject):
             msg.setInformativeText("What would you like to do?")
             msg.setIcon(QMessageBox.Icon.Question)
 
-            reconnect_btn = msg.addButton("🔄 Reconnect", QMessageBox.ButtonRole.AcceptRole)
+            reconnect_btn = msg.addButton(
+                "🔄 Reconnect", QMessageBox.ButtonRole.AcceptRole
+            )
             reconnect_btn.setObjectName("BulkBtn")
 
-            disconnect_btn = msg.addButton("❌ Disconnect", QMessageBox.ButtonRole.DestructiveRole)
+            disconnect_btn = msg.addButton(
+                "❌ Disconnect", QMessageBox.ButtonRole.DestructiveRole
+            )
             disconnect_btn.setObjectName("BulkBtnDanger")
 
             cancel_btn = msg.addButton(QMessageBox.StandardButton.Cancel)
@@ -332,7 +377,9 @@ class SyncController(QObject):
         )
         prepare_dialog_for_current_workspace(dialog)
         if dialog.exec():
-            self.status_message.emit(f"Successfully paired with {device_name}!")
+            self.status_message.emit(
+                f"Successfully paired with {device_name}!"
+            )
             item.setText(f"🔒 {device_name}")
             item.setForeground(QColor("#00ff41"))
             self.peer_paired.emit(node_id)

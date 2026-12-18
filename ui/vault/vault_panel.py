@@ -2,7 +2,8 @@
 ui/vault/vault_panel.py
 ───────────────────────
 The Vault drawer / slide-in panel widget for DotGhostBoard.
-Features debounced filtering, category pills, locked/unlocked state transitions,
+Features debounced filtering, category pills, locked/unlocked state
+transitions,
 ephemeral secret reveal scrubbing, and guarded mutation slots.
 
 v2.0.0 Cerberus — Phase 7 Vault UI Subsystem.
@@ -11,6 +12,7 @@ v2.0.0 Cerberus — Phase 7 Vault UI Subsystem.
 from __future__ import annotations
 
 import logging
+import sqlite3
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal
@@ -89,13 +91,15 @@ class VaultPanel(QFrame):
         if obj is self or self.isAncestorOf(obj):
             return True
         owner = obj.window().parentWidget()
-        return owner is not None and (owner is self or self.isAncestorOf(owner))
+        return owner is not None and (
+            owner is self or self.isAncestorOf(owner)
+        )
 
     def eventFilter(self, obj, ev):
-        if (
-            ev.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress)
-            and self._belongs_to_panel(obj)
-        ):
+        if ev.type() in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.KeyPress,
+        ) and self._belongs_to_panel(obj):
             self._controller.touch()
             main_win = self.window()
             if hasattr(main_win, "_reset_auto_lock"):
@@ -120,7 +124,8 @@ class VaultPanel(QFrame):
 
         self.close_btn = QPushButton("✕")
         self.close_btn.setObjectName("VaultToolBtn")
-        self.close_btn.setFixedSize(26, 26)
+        self.close_btn.setFixedSize(28, 28)
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_btn.setToolTip("Close Vault Panel")
         self.close_btn.clicked.connect(self.hide_panel)
 
@@ -130,6 +135,15 @@ class VaultPanel(QFrame):
         header.addWidget(self.close_btn)
         root_layout.addLayout(header)
 
+        self.media_btn = QPushButton("🖼️  Media Vault  ·  Photos & videos")
+        self.media_btn.setObjectName("VaultMediaBtn")
+        self.media_btn.setFixedHeight(30)
+        self.media_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.media_btn.setToolTip(
+            "Open encrypted photos and videos (Ctrl+Shift+M)"
+        )
+        root_layout.addWidget(self.media_btn)
+
         # ── Toolbar Row 2: Add Secret + Utility Tools ──
         toolbar = QHBoxLayout()
         toolbar.setSpacing(6)
@@ -137,37 +151,45 @@ class VaultPanel(QFrame):
         self.add_btn = QPushButton("+ Add Secret")
         self.add_btn.setObjectName("VaultAddBtn")
         self.add_btn.setFixedHeight(28)
+        self.add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_btn.setToolTip("Add new encrypted secret")
         self.add_btn.clicked.connect(self._prompt_add_secret)
 
         self.lock_toggle_btn = QPushButton("🔓")
         self.lock_toggle_btn.setObjectName("VaultToolBtn")
-        self.lock_toggle_btn.setFixedSize(28, 28)
+        self.lock_toggle_btn.setFixedSize(30, 28)
+        self.lock_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lock_toggle_btn.setToolTip("Lock / Unlock Vault")
         self.lock_toggle_btn.clicked.connect(self._toggle_lock)
 
         self.export_btn = QPushButton("📤")
         self.export_btn.setObjectName("VaultToolBtn")
-        self.export_btn.setFixedSize(28, 28)
+        self.export_btn.setFixedSize(30, 28)
+        self.export_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_btn.setToolTip("Export Encrypted Vault Backup (.vault)")
         self.export_btn.clicked.connect(self._on_export_vault)
 
         self.import_btn = QPushButton("📥")
         self.import_btn.setObjectName("VaultToolBtn")
-        self.import_btn.setFixedSize(28, 28)
+        self.import_btn.setFixedSize(30, 28)
+        self.import_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.import_btn.setToolTip("Import Encrypted Vault Backup (.vault)")
         self.import_btn.clicked.connect(self._on_import_vault)
 
         self.csv_import_btn = QPushButton("📋")
         self.csv_import_btn.setObjectName("VaultToolBtn")
-        self.csv_import_btn.setFixedSize(28, 28)
-        self.csv_import_btn.setToolTip("Import from CSV (Google, Edge, Firefox, Bitwarden…)")
+        self.csv_import_btn.setFixedSize(30, 28)
+        self.csv_import_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.csv_import_btn.setToolTip(
+            "Import from CSV (Google, Edge, Firefox, Bitwarden…)"
+        )
         self.csv_import_btn.clicked.connect(self._on_import_csv)
 
         self.help_btn = QPushButton("❓")
         self.help_btn.setObjectName("VaultToolBtn")
-        self.help_btn.setFixedSize(28, 28)
-        self.help_btn.setToolTip("The Vault Security & Shortcuts Guide (❓)")
+        self.help_btn.setFixedSize(30, 28)
+        self.help_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.help_btn.setToolTip("The Vault Security & Shortcuts Guide")
         self.help_btn.clicked.connect(self._show_guide)
 
         toolbar.addWidget(self.add_btn)
@@ -210,7 +232,9 @@ class VaultPanel(QFrame):
                 btn.setChecked(True)
             self.cat_btn_group.addButton(btn)
             cats_layout.addWidget(btn)
-            btn.clicked.connect(lambda checked, c=cat: self._on_category_selected(c))
+            btn.clicked.connect(
+                lambda checked, c=cat: self._on_category_selected(c)
+            )
 
         cats_layout.addStretch()
         root_layout.addLayout(cats_layout)
@@ -219,7 +243,9 @@ class VaultPanel(QFrame):
         self.scroll_area = QScrollArea()
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
 
         self.cards_container = QWidget()
         self.cards_layout = QVBoxLayout(self.cards_container)
@@ -230,16 +256,28 @@ class VaultPanel(QFrame):
         self.scroll_area.setWidget(self.cards_container)
         root_layout.addWidget(self.scroll_area)
 
+    def set_media_count(self, count: Optional[int]) -> None:
+        """Show Media Vault item count while unlocked, neutral text locked."""
+        if count and count > 0:
+            noun = "item" if count == 1 else "items"
+            self.media_btn.setText(f"🖼️  Media Vault  ·  {count} {noun}")
+        else:
+            self.media_btn.setText("🖼️  Media Vault  ·  Photos & videos")
+
     def _sync_lock_ui(self) -> None:
         """Synchronize badge and lock button to current controller state."""
         is_unlocked = self._controller.is_unlocked
         self.badge_lbl.setText("🔓 Unlocked" if is_unlocked else "🔒 Locked")
-        self.badge_lbl.setProperty("unlocked", "true" if is_unlocked else "false")
+        self.badge_lbl.setProperty(
+            "unlocked", "true" if is_unlocked else "false"
+        )
         if self.badge_lbl.style():
             self.badge_lbl.style().unpolish(self.badge_lbl)
             self.badge_lbl.style().polish(self.badge_lbl)
         self.lock_toggle_btn.setText("🔒" if is_unlocked else "🔓")
-        self.lock_toggle_btn.setToolTip("Lock Vault" if is_unlocked else "Unlock Vault")
+        self.lock_toggle_btn.setToolTip(
+            "Lock Vault" if is_unlocked else "Unlock Vault"
+        )
 
     def _wire_signals(self) -> None:
         self._controller.vault_unlocked.connect(self._on_vault_unlocked)
@@ -247,7 +285,8 @@ class VaultPanel(QFrame):
         self._controller.secrets_changed.connect(self.refresh_list)
 
     def showEvent(self, event) -> None:
-        """Ensure global event filter is attached whenever panel becomes visible."""
+        """Ensure global event filter is attached whenever panel becomes
+        visible."""
         app = QApplication.instance()
         if app:
             app.installEventFilter(self)
@@ -277,7 +316,11 @@ class VaultPanel(QFrame):
         """Immediately purge revealed plaintext across all rendered cards."""
         for i in range(self.cards_layout.count()):
             item = self.cards_layout.itemAt(i)
-            if item and item.widget() and isinstance(item.widget(), SecretCard):
+            if (
+                item
+                and item.widget()
+                and isinstance(item.widget(), SecretCard)
+            ):
                 item.widget().scrub_revealed()
 
     def toggle_panel(self) -> None:
@@ -314,17 +357,23 @@ class VaultPanel(QFrame):
         self.refresh_list()
 
     def _guarded(self, fn: Callable, *args, **kwargs):
-        """Execute a controller mutation safely, catching any domain exceptions at UI boundary."""
+        """Execute a controller mutation safely, catching any domain exceptions
+        at UI boundary."""
         try:
             return fn(*args, **kwargs)
-        except (VaultLockedError, ValueError) as exc:
+        except (VaultLockedError, ValueError, OSError, sqlite3.Error) as exc:
             self._controller.status_message.emit(f"⚠ {exc}")
             return None
 
     def _save_with_relock_retry(self, fn: Callable, *args, **kwargs):
-        """Execute mutation; if failed because vault locked in background, prompt unlock and retry."""
+        """Execute mutation; if failed because vault locked in background,
+        prompt unlock and retry."""
         res = self._guarded(fn, *args, **kwargs)
-        if res is None and not self._controller.is_unlocked and self._prompt_unlock():
+        if (
+            res is None
+            and not self._controller.is_unlocked
+            and self._prompt_unlock()
+        ):
             res = self._guarded(fn, *args, **kwargs)
         return res
 
@@ -352,6 +401,7 @@ class VaultPanel(QFrame):
             secret_payload=prefill_secret,
             parent=self,
         )
+        self._controller.vault_locked.connect(dlg.reject)
         prepare_dialog_for_current_workspace(dlg)
         try:
             if dlg.exec() == SecretDialog.DialogCode.Accepted:
@@ -361,7 +411,9 @@ class VaultPanel(QFrame):
                 if title and secret_text:
                     dup = self._controller.find_duplicate(secret_text)
                     if dup is not None:
-                        self._controller.status_message.emit(f"🛡️ Already saved as '{dup.title}'")
+                        self._controller.status_message.emit(
+                            f"🛡️ Already saved as '{dup.title}'"
+                        )
                         return dup.id
                     return self._save_with_relock_retry(
                         self._controller.add_secret,
@@ -387,7 +439,8 @@ class VaultPanel(QFrame):
 
         summary = matching[0]
 
-        # Pre-fill current secret so user can see and edit it (not type from scratch)
+        # Pre-fill current secret so user can see and edit it (not type from
+        # scratch)
         current_secret = ""
         try:
             current_secret = self._controller.reveal_secret(item_id) or ""
@@ -402,6 +455,7 @@ class VaultPanel(QFrame):
             expires_at=summary.expires_at,
             parent=self,
         )
+        self._controller.vault_locked.connect(dlg.reject)
         prepare_dialog_for_current_workspace(dlg)
         try:
             if dlg.exec() == SecretDialog.DialogCode.Accepted:
@@ -414,7 +468,7 @@ class VaultPanel(QFrame):
                     title=title,
                     secret_text=secret_text,
                     category=category,
-                    expires_at=expires_at,
+                    expires_at=expires_at or "",
                 )
         finally:
             dlg.scrub_inputs()
@@ -447,14 +501,19 @@ class VaultPanel(QFrame):
             QMessageBox.information(
                 self,
                 "Export Complete",
-                f"Successfully exported {count} secret(s) to:\n{file_path}\n\n"
-                f"🔒 Package is fully encrypted with AES-256-GCM.\n"
-                f"Keep your export passphrase safe to restore it later.",
+                f"Successfully exported {count} secret(s)"
+                f" to:\n{file_path}\n\n🔒 Package is fully encrypted with"
+                " AES-256-GCM.\nKeep your export passphrase safe to restore"
+                " it later.",
             )
-            self._controller.status_message.emit(f"📦 Exported {count} encrypted secrets")
+            self._controller.status_message.emit(
+                f"📦 Exported {count} encrypted secrets"
+            )
         except Exception as exc:
             logger.error("Failed to export vault backup: %s", exc)
-            QMessageBox.critical(self, "Export Failed", f"Failed to export vault: {exc}")
+            QMessageBox.critical(
+                self, "Export Failed", f"Failed to export vault: {exc}"
+            )
 
     def _on_import_vault(self) -> None:
         if not self._controller.is_unlocked:
@@ -470,7 +529,9 @@ class VaultPanel(QFrame):
         if not file_path:
             return
 
-        dlg = VaultBackupDialog(mode="import", file_path=file_path, parent=self)
+        dlg = VaultBackupDialog(
+            mode="import", file_path=file_path, parent=self
+        )
         prepare_dialog_for_current_workspace(dlg)
         if dlg.exec() != VaultBackupDialog.DialogCode.Accepted:
             return
@@ -485,8 +546,11 @@ class VaultPanel(QFrame):
             QMessageBox.information(
                 self,
                 "Import Complete",
-                f"Successfully verified and imported {imported} secret(s).\n"
-                f"{skipped} duplicate(s) skipped.",
+                "Successfully verified and imported "
+                f"{imported}"
+                " secret(s).\n"
+                f"{skipped}"
+                " duplicate(s) skipped.",
             )
             self._controller.status_message.emit(
                 f"📥 Imported {imported} secrets ({skipped} skipped)"
@@ -494,7 +558,9 @@ class VaultPanel(QFrame):
             self.refresh_list()
         except Exception as exc:
             logger.error("Failed to import vault backup: %s", exc)
-            QMessageBox.critical(self, "Import Failed", f"Failed to import vault: {exc}")
+            QMessageBox.critical(
+                self, "Import Failed", f"Failed to import vault: {exc}"
+            )
 
     def _handle_delete_secret(self, item_id: int) -> None:
         self._guarded(self._controller.delete_secret, item_id)
@@ -510,6 +576,7 @@ class VaultPanel(QFrame):
             return
 
         from ui.vault.history_dialog import PasswordHistoryDialog
+
         dlg = PasswordHistoryDialog(matching[0], self._controller, parent=self)
         prepare_dialog_for_current_workspace(dlg)
         try:
@@ -518,7 +585,8 @@ class VaultPanel(QFrame):
             dlg.deleteLater()
 
     def _on_import_csv(self) -> None:
-        """Open the CSV import dialog to import passwords from Google, Edge, Firefox, etc."""
+        """Open the CSV import dialog to import passwords from Google, Edge,
+        Firefox, etc."""
         if not self._controller.is_unlocked:
             if not self._prompt_unlock():
                 return
@@ -528,12 +596,15 @@ class VaultPanel(QFrame):
         try:
             if dlg.exec() == CsvImportDialog.DialogCode.Accepted:
                 self.refresh_list()
-                self._controller.status_message.emit("📋 CSV import complete ✓")
+                self._controller.status_message.emit(
+                    "📋 CSV import complete ✓"
+                )
         finally:
             dlg.deleteLater()
 
     def _show_guide(self) -> None:
-        """Display the comprehensive Vault security, architecture, and shortcuts guide."""
+        """Display the comprehensive Vault security, architecture, and
+        shortcuts guide."""
         dlg = VaultGuideDialog(parent=self)
         prepare_dialog_for_current_workspace(dlg)
         try:
@@ -543,13 +614,16 @@ class VaultPanel(QFrame):
 
     def refresh_list(self) -> None:
         """Clear and repopulate secret cards matching current filters."""
-        # Clear existing cards and disconnect signals to avoid calling scrub on deleted widgets
+        # Clear existing cards and disconnect signals to avoid calling scrub on
+        # deleted widgets
         while self.cards_layout.count() > 1:
             child = self.cards_layout.takeAt(0)
             widget = child.widget() if child else None
             if widget and isinstance(widget, SecretCard):
                 try:
-                    self._controller.vault_locked.disconnect(widget.scrub_revealed)
+                    self._controller.vault_locked.disconnect(
+                        widget.scrub_revealed
+                    )
                 except (TypeError, RuntimeError):
                     pass
             if widget:
@@ -569,12 +643,19 @@ class VaultPanel(QFrame):
             b_layout.setSpacing(10)
 
             lock_icon = QLabel("🔒")
-            lock_icon.setStyleSheet("font-size: 28px; background: transparent;")
+            lock_icon.setStyleSheet(
+                "font-size: 28px; background: transparent;"
+            )
             lock_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            msg = QLabel("The Vault is Locked\nUnlock to view and manage encrypted secrets.")
+            msg = QLabel(
+                "The Vault is Locked\nUnlock to view and manage encrypted "
+                "secrets."
+            )
             msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            msg.setStyleSheet("color: #8c969d; font-size: 12px; background: transparent;")
+            msg.setStyleSheet(
+                "color: #8c969d; font-size: 12px; background: transparent;"
+            )
 
             unlock_btn = QPushButton("🔓 Unlock Vault")
             unlock_btn.setObjectName("VaultAddBtn")
@@ -602,7 +683,9 @@ class VaultPanel(QFrame):
 
             text_lbl = QLabel("No secrets stored in The Vault.")
             text_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            text_lbl.setStyleSheet("color: #6d767c; font-size: 12px; background: transparent;")
+            text_lbl.setStyleSheet(
+                "color: #6d767c; font-size: 12px; background: transparent;"
+            )
 
             add_first_btn = QPushButton("+ Add First Secret")
             add_first_btn.setObjectName("VaultAddBtn")
@@ -626,11 +709,46 @@ class VaultPanel(QFrame):
             g_layout.addWidget(g_title)
 
             tips = [
-                ("⌨️", "Toggle Vault", "Press <b>Ctrl+Shift+V</b> anytime to summon or close this drawer."),
-                ("⏱️", "Auto-Scrub", "Copied secrets auto-clear from clipboard after 30 seconds."),
-                ("📜", "Version History", "Retains last 3 encrypted versions for single-click rollback."),
-                ("⏳", "Expiration", "Set expiration dates to track temporary tokens with status badges."),
-                ("📦", "Encrypted Backups", "Click <b>📤</b> in the top bar to export an AES-256-GCM (.vault) package."),
+                (
+                    "⌨️",
+                    "Toggle Vault",
+                    (
+                        "Press <b>Ctrl+Shift+V</b> anytime to summon or close "
+                        "this drawer."
+                    ),
+                ),
+                (
+                    "⏱️",
+                    "Auto-Scrub",
+                    (
+                        "Copied secrets auto-clear from clipboard after 30"
+                        " seconds."
+                    ),
+                ),
+                (
+                    "📜",
+                    "Version History",
+                    (
+                        "Retains last 3 encrypted versions for single-click "
+                        "rollback."
+                    ),
+                ),
+                (
+                    "⏳",
+                    "Expiration",
+                    (
+                        "Set expiration dates to track temporary tokens with "
+                        "status badges."
+                    ),
+                ),
+                (
+                    "📦",
+                    "Encrypted Backups",
+                    (
+                        "Click <b>📤</b> in the top bar to export an"
+                        " AES-256-GCM (.vault) package."
+                    ),
+                ),
             ]
 
             for icon, label, text in tips:
@@ -646,7 +764,9 @@ class VaultPanel(QFrame):
 
         # ── State 3: Populated Cards ──
         for idx, summary in enumerate(summaries):
-            card = SecretCard(summary, self._controller, parent=self.cards_container)
+            card = SecretCard(
+                summary, self._controller, parent=self.cards_container
+            )
             card.edit_requested.connect(self._prompt_edit_secret)
             card.delete_requested.connect(self._handle_delete_secret)
             card.history_requested.connect(self._prompt_history_secret)

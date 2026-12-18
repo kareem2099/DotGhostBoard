@@ -26,7 +26,15 @@ def save_wav(filename: str, samples: list[float]) -> None:
             val = int(clamped * 32767)
             raw.extend(struct.pack("<h", val))
         w.writeframes(raw)
-    print(f"✓ Generated: {filename} ({len(samples)} samples, {len(samples)/SAMPLE_RATE*1000:.1f}ms)")
+    print(
+        "✓ Generated: "
+        f"{filename}"
+        " ("
+        f"{len(samples)}"
+        " samples, "
+        f"{len(samples) / SAMPLE_RATE * 1000:.1f}"
+        "ms)"
+    )
 
 
 def generate_pop(filename: str) -> None:
@@ -41,7 +49,7 @@ def generate_pop(filename: str) -> None:
         progress = t / duration
 
         # Frequency sweeps down smoothly from 540Hz to 260Hz
-        freq = 540.0 - 280.0 * (progress ** 1.3)
+        freq = 540.0 - 280.0 * (progress**1.3)
         phase += 2.0 * math.pi * freq / SAMPLE_RATE
 
         # Sine wave with a touch of 2nd harmonic warmth
@@ -121,7 +129,9 @@ def generate_beam(filename: str) -> None:
 
         f1 = 1046.5  # C6
         f2 = 1567.98  # G6
-        tone = 0.7 * math.sin(2.0 * math.pi * f1 * t) + 0.3 * math.sin(2.0 * math.pi * f2 * t)
+        tone = 0.7 * math.sin(2.0 * math.pi * f1 * t) + 0.3 * math.sin(
+            2.0 * math.pi * f2 * t
+        )
 
         attack = min(1.0, progress / 0.06)
         decay = math.exp(-6.0 * progress)
@@ -133,7 +143,12 @@ def generate_beam(filename: str) -> None:
 
 
 def main():
-    base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "assets", "sounds")
+    base_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "data",
+        "assets",
+        "sounds",
+    )
     generate_pop(os.path.join(base_dir, "ghost_pop.wav"))
     generate_chime(os.path.join(base_dir, "ghost_chime.wav"))
     generate_click(os.path.join(base_dir, "ghost_click.wav"))

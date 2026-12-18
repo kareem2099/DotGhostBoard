@@ -2,7 +2,8 @@
 tests/test_hide_on_select.py
 ────────────────────────────
 Unit and integration tests for "Hide window on selection / Enter" (Issue #1).
-Tests settings persistence, keyboard Enter selection, search box Return trigger,
+Tests settings persistence, keyboard Enter selection, search box Return
+trigger,
 double-click activation, and dashboard window hiding behavior.
 """
 
@@ -25,24 +26,58 @@ def fake_history_service():
     storage.init_db()
     service = MagicMock(spec=HistoryService)
     sample_items = [
-        {"id": 101, "content": "Alpha Clip", "type": "text", "is_secret": 0, "is_pinned": 0, "copy_count": 0, "tags": "[]"},
-        {"id": 102, "content": "Beta Clip", "type": "text", "is_secret": 0, "is_pinned": 0, "copy_count": 0, "tags": "[]"},
-        {"id": 103, "content": "Gamma Secret", "type": "text", "is_secret": 1, "is_pinned": 0, "copy_count": 0, "tags": "[]"},
+        {
+            "id": 101,
+            "content": "Alpha Clip",
+            "type": "text",
+            "is_secret": 0,
+            "is_pinned": 0,
+            "copy_count": 0,
+            "tags": "[]",
+        },
+        {
+            "id": 102,
+            "content": "Beta Clip",
+            "type": "text",
+            "is_secret": 0,
+            "is_pinned": 0,
+            "copy_count": 0,
+            "tags": "[]",
+        },
+        {
+            "id": 103,
+            "content": "Gamma Secret",
+            "type": "text",
+            "is_secret": 1,
+            "is_pinned": 0,
+            "copy_count": 0,
+            "tags": "[]",
+        },
     ]
     service.get_items.return_value = sample_items
-    service.get_item.side_effect = lambda iid: next((x for x in sample_items if x["id"] == iid), None)
-    service.get_stats.return_value = {"total_items": 3, "total_pinned": 0, "total_secrets": 1, "total_copies": 0}
+    service.get_item.side_effect = lambda iid: next(
+        (x for x in sample_items if x["id"] == iid), None
+    )
+    service.get_stats.return_value = {
+        "total_items": 3,
+        "total_pinned": 0,
+        "total_secrets": 1,
+        "total_copies": 0,
+    }
     service.record_copy.return_value = (1, False, False)
     return service
 
 
 def test_hide_on_select_default_setting():
-    """Verify hide_on_select is present in default settings and defaults to False."""
+    """Verify hide_on_select is present in default settings and defaults to
+    False."""
     assert "hide_on_select" in _DEFAULTS
     assert _DEFAULTS["hide_on_select"] is False
 
 
-def test_settings_dialog_loads_and_saves_hide_on_select(qapp, tmp_path, monkeypatch):
+def test_settings_dialog_loads_and_saves_hide_on_select(
+    qapp, tmp_path, monkeypatch
+):
     """Verify SettingsDialog exposes the checkbox and persists value."""
     test_settings_file = str(tmp_path / "settings.json")
     monkeypatch.setattr("ui.settings._io.SETTINGS_PATH", test_settings_file)
@@ -68,31 +103,44 @@ def test_item_card_emits_sig_activated_on_double_click(qapp):
     assert activated_ids == [42]
 
 
-def test_history_controller_enter_key_triggers_copy_and_activation(qapp, fake_history_service):
-    """Verify pressing Enter/Return in HistoryController copies and emits item_activated."""
+def test_history_controller_enter_key_triggers_copy_and_activation(
+    qapp, fake_history_service
+):
+    """Verify pressing Enter/Return in HistoryController copies and emits
+    item_activated."""
     parent = QWidget()
     layout = QVBoxLayout(parent)
-    controller = HistoryController(service=fake_history_service, cards_layout=layout)
+    controller = HistoryController(
+        service=fake_history_service, cards_layout=layout
+    )
     controller.load_more(initial=True)
 
     activated_ids = []
     copied_items = []
     controller.item_activated.connect(activated_ids.append)
-    controller.item_copied_ready.connect(lambda iid, item: copied_items.append(iid))
+    controller.item_copied_ready.connect(
+        lambda iid, item: copied_items.append(iid)
+    )
 
     visible_cards = list(controller.cards.values())
 
     # Navigate Down to card index 1
-    key_down = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier)
+    key_down = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier
+    )
     assert controller.handle_key_press(key_down, visible_cards) is True
     assert controller._focused_idx == 0
 
-    key_down_2 = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier)
+    key_down_2 = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier
+    )
     assert controller.handle_key_press(key_down_2, visible_cards) is True
     assert controller._focused_idx == 1
 
     # Press Enter
-    key_enter = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    key_enter = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier
+    )
     handled = controller.handle_key_press(key_enter, visible_cards)
 
     assert handled is True
@@ -100,11 +148,16 @@ def test_history_controller_enter_key_triggers_copy_and_activation(qapp, fake_hi
     assert 102 in copied_items
 
 
-def test_history_controller_enter_without_navigation_picks_first_card(qapp, fake_history_service):
-    """Verify pressing Enter immediately (without arrow navigation) selects top card."""
+def test_history_controller_enter_without_navigation_picks_first_card(
+    qapp, fake_history_service
+):
+    """Verify pressing Enter immediately (without arrow navigation) selects top
+    card."""
     parent = QWidget()
     layout = QVBoxLayout(parent)
-    controller = HistoryController(service=fake_history_service, cards_layout=layout)
+    controller = HistoryController(
+        service=fake_history_service, cards_layout=layout
+    )
     controller.load_more(initial=True)
 
     assert controller._focused_idx == -1
@@ -113,15 +166,20 @@ def test_history_controller_enter_without_navigation_picks_first_card(qapp, fake
     controller.item_activated.connect(activated_ids.append)
     visible_cards = list(controller.cards.values())
 
-    key_enter = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier)
+    key_enter = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier
+    )
     handled = controller.handle_key_press(key_enter, visible_cards)
 
     assert handled is True
     assert activated_ids == [101]
 
 
-def test_search_box_return_triggers_copy_and_activation(qapp, fake_history_service):
-    """Verify pressing Return in search_box activates and copies the top or focused card."""
+def test_search_box_return_triggers_copy_and_activation(
+    qapp, fake_history_service
+):
+    """Verify pressing Return in search_box activates and copies the top or
+    focused card."""
     parent = QWidget()
     layout = QVBoxLayout(parent)
     search_box = QLineEdit()
@@ -141,8 +199,12 @@ def test_search_box_return_triggers_copy_and_activation(qapp, fake_history_servi
     assert activated_ids == [101]
 
 
-def test_dashboard_on_item_activated_hides_when_enabled(qapp, fake_history_service):
-    """Verify dashboard hides when hide_on_select is True, and stays open when False."""
+def test_dashboard_on_item_activated_hides_when_enabled(
+    qapp, fake_history_service
+):
+    """Verify dashboard hides when hide_on_select is True, and stays open when
+    False."""
+
     class FakeDashboard(DashboardCompatibilityMixin, QWidget):
         def __init__(self, settings):
             super().__init__()
@@ -164,8 +226,12 @@ def test_dashboard_on_item_activated_hides_when_enabled(qapp, fake_history_servi
     assert dash_disabled.hide_called is False
 
 
-def test_dashboard_on_item_activated_secret_delays_hide_until_copy(qapp, fake_history_service):
-    """Verify locked secrets delay hide until after password unlock and clipboard paste."""
+def test_dashboard_on_item_activated_secret_delays_hide_until_copy(
+    qapp, fake_history_service
+):
+    """Verify locked secrets delay hide until after password unlock and
+    clipboard paste."""
+
     class FakeDashboard(DashboardCompatibilityMixin, QWidget):
         def __init__(self):
             super().__init__()

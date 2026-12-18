@@ -63,3 +63,46 @@ PY
 
     printf '%s\n' "$version"
 }
+
+format_deb_version() {
+    # Convert upstream pre-release versions to Debian tilde format so
+    # dpkg sorts pre-releases strictly below the final stable release:
+    #   2.2.0-alpha.1 -> 2.2.0~alpha.1
+    #   2.2.0-beta.1  -> 2.2.0~beta.1
+    #   2.2.0-rc.1    -> 2.2.0~rc.1
+    #   2.2.0b1       -> 2.2.0~b1
+    #   2.2.0         -> 2.2.0
+    local py_bin
+    py_bin="$(get_python)"
+    "$py_bin" - "$1" <<'PY'
+import re
+import sys
+
+ver = sys.argv[1].strip().lstrip("v")
+ver = re.sub(r"-(alpha|beta|rc)([.\d]*)$", r"~\1\2", ver, flags=re.IGNORECASE)
+ver = re.sub(r"^(\d+(?:\.\d+)+)(a|b|rc)(\d+)$", r"\1~\2\3", ver, flags=re.IGNORECASE)
+print(ver)
+PY
+}
+
+format_arch_pkgver() {
+    # Convert upstream pre-release versions to valid Arch pkgver without
+    # hyphens so makepkg accepts it and vercmp sorts pre-releases below stable:
+    #   2.2.0-alpha.1 -> 2.2.0alpha1
+    #   2.2.0-beta.1  -> 2.2.0beta1
+    #   2.2.0-rc.1    -> 2.2.0rc1
+    #   2.2.0         -> 2.2.0
+    local py_bin
+    py_bin="$(get_python)"
+    "$py_bin" - "$1" <<'PY'
+import re
+import sys
+
+ver = sys.argv[1].strip().lstrip("v")
+ver = re.sub(
+    r"-(alpha|beta|rc)\.?(\d*)$", r"\1\2", ver, flags=re.IGNORECASE
+)
+ver = ver.replace("-", ".")
+print(ver)
+PY
+}
