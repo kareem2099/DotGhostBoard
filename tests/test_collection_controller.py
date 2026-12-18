@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from PyQt6.QtCore import QMimeData, QPointF, Qt
 from PyQt6.QtGui import QDropEvent
-from PyQt6.QtWidgets import QApplication, QListWidget
+from PyQt6.QtWidgets import QListWidget
 
 from core.services.collection_service import CollectionService
 from ui.controllers.collection_controller import CollectionController
@@ -30,7 +30,9 @@ def fake_service():
 
 def test_collection_controller_refresh_populates_list(qapp, fake_service):
     list_widget = QListWidget()
-    controller = CollectionController(service=fake_service, list_widget=list_widget)
+    controller = CollectionController(
+        service=fake_service, list_widget=list_widget
+    )
 
     controller.refresh()
 
@@ -48,7 +50,9 @@ def test_collection_controller_refresh_populates_list(qapp, fake_service):
 
 def test_collection_selection_emits_id(qapp, fake_service):
     list_widget = QListWidget()
-    controller = CollectionController(service=fake_service, list_widget=list_widget)
+    controller = CollectionController(
+        service=fake_service, list_widget=list_widget
+    )
     controller.refresh()
 
     emitted_ids = []
@@ -67,16 +71,22 @@ def test_collection_selection_emits_id(qapp, fake_service):
 
 def test_create_collection_updates_and_emits(qapp, fake_service):
     list_widget = QListWidget()
-    controller = CollectionController(service=fake_service, list_widget=list_widget)
+    controller = CollectionController(
+        service=fake_service, list_widget=list_widget
+    )
     controller.refresh()
 
     changed = False
+
     def on_change():
         nonlocal changed
         changed = True
+
     controller.collection_changed.connect(on_change)
 
-    with patch("PyQt6.QtWidgets.QInputDialog.getText", return_value=("Projects", True)):
+    with patch(
+        "PyQt6.QtWidgets.QInputDialog.getText", return_value=("Projects", True)
+    ):
         controller.prompt_create_collection()
 
     fake_service.create_collection.assert_called_once_with("Projects")
@@ -85,7 +95,9 @@ def test_create_collection_updates_and_emits(qapp, fake_service):
 
 def test_collection_delete_resets_active_filter(qapp, fake_service):
     list_widget = QListWidget()
-    controller = CollectionController(service=fake_service, list_widget=list_widget)
+    controller = CollectionController(
+        service=fake_service, list_widget=list_widget
+    )
     controller.refresh()
 
     # Set active collection to 1
@@ -97,7 +109,11 @@ def test_collection_delete_resets_active_filter(qapp, fake_service):
 
     # Simulate deleting the active collection with user confirmation
     from PyQt6.QtWidgets import QMessageBox
-    with patch("PyQt6.QtWidgets.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+
+    with patch(
+        "PyQt6.QtWidgets.QMessageBox.question",
+        return_value=QMessageBox.StandardButton.Yes,
+    ):
         controller.prompt_delete_collection(1)
 
     fake_service.delete_collection.assert_called_once_with(1)
@@ -107,11 +123,15 @@ def test_collection_delete_resets_active_filter(qapp, fake_service):
 
 def test_sidebar_drop_moves_item(qapp, fake_service):
     list_widget = QListWidget()
-    controller = CollectionController(service=fake_service, list_widget=list_widget)
+    controller = CollectionController(
+        service=fake_service, list_widget=list_widget
+    )
     controller.refresh()
 
     moved_events = []
-    controller.item_moved_to_collection.connect(lambda i, c: moved_events.append((i, c)))
+    controller.item_moved_to_collection.connect(
+        lambda i, c: moved_events.append((i, c))
+    )
 
     # Mock drop event onto item 1 (Work)
     mime = QMimeData()

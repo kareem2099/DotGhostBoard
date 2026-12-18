@@ -40,7 +40,7 @@ SPOTLIGHT_PREVIEW_MAX_LEN: int = 60
 
 # ── Timers ───────────────────────────────────────────────────────────────────
 REL_TIME_INTERVAL_MS: int = 60_000
-"""Interval (ms) for refreshing relative timestamps on cards ("2m ago", etc.)."""
+('Interval (ms) for refreshing relative timestamps on cards ("2m ago", etc.).')
 
 PIN_TOAST_DURATION_MS: int = 6_000
 """How long the pin-suggestion toast is visible before auto-dismissing."""
@@ -52,8 +52,11 @@ PIN_SUGGESTION_THRESHOLD: int = 5
 AUTO_PIN_THRESHOLD: int = 10
 """Copy count at which an item is silently auto-pinned."""
 
-HISTORY_MAX_ITEMS: int = 500
-"""Maximum unpinned text items kept in history before auto-purge trims the oldest."""
+HISTORY_MAX_ITEMS: int = 200
+(
+    "Maximum unpinned non-secret items kept in history before auto-purge "
+    "trims the oldest."
+)
 
 HISTORY_PURGE_CHUNK: int = 50
 """Number of oldest items removed in a single auto-purge sweep."""
@@ -68,10 +71,17 @@ TOP_BAR_HEIGHT: int = 56
 DEVICES_LIST_HEIGHT: int = 140
 """Fixed height of the devices list widget in the sidebar."""
 
-VAULT_DRAWER_WIDTH: int = 380
+VAULT_DRAWER_WIDTH: int = 412
 """Width of the sliding vault drawer panel in pixels."""
 
-VAULT_CATEGORIES: tuple[str, ...] = ("all", "password", "token", "key", "note", "generic")
+VAULT_CATEGORIES: tuple[str, ...] = (
+    "all",
+    "password",
+    "token",
+    "key",
+    "note",
+    "generic",
+)
 """Supported secret category filters in The Vault."""
 
 VAULT_IDLE_TIMEOUT_SECONDS: int = 120

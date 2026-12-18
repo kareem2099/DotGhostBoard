@@ -4,23 +4,29 @@ ui/widgets/tag_chip.py
 TagChip widget — a single removable tag pill.
 """
 
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy
+from PyQt6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+)
 from PyQt6.QtCore import Qt, pyqtSignal
 
 
 class TagChip(QFrame):
     """Clickable colored chip that emits sig_remove when the × is pressed."""
 
-    sig_remove = pyqtSignal(str)   # emits the tag string e.g. "#code"
+    sig_remove = pyqtSignal(str)  # emits the tag string e.g. "#code"
 
     # Rotate through a small palette so different tags get different colors
     _COLORS = [
-        ("#1e3a5f", "#4a9eff"),   # blue
-        ("#1e3d2f", "#4adf8a"),   # green
-        ("#3d1e3f", "#cc66ff"),   # purple
-        ("#3d2e1e", "#ffaa44"),   # amber
-        ("#3d1e1e", "#ff6666"),   # red
-        ("#1e3d3d", "#44ddcc"),   # teal
+        ("#1e3a5f", "#4a9eff"),  # blue
+        ("#1e3d2f", "#4adf8a"),  # green
+        ("#3d1e3f", "#cc66ff"),  # purple
+        ("#3d2e1e", "#ffaa44"),  # amber
+        ("#3d1e1e", "#ff6666"),  # red
+        ("#1e3d3d", "#44ddcc"),  # teal
     ]
     _color_map: dict[str, tuple] = {}
     _color_idx: int = 0
@@ -59,4 +65,6 @@ class TagChip(QFrame):
 
         layout.addWidget(lbl)
         layout.addWidget(remove_btn)
-        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
+        )

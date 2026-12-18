@@ -19,7 +19,9 @@ def _serialize_tags(tags: list[str]) -> str:
 
 
 def get_tags(item_id: int) -> list[str]:
-    """Return the list of tags for a given item. Empty list if item not found."""
+    """
+    Return the list of tags for a given item. Empty list if item not found.
+    """
     with _db() as conn:
         row = conn.execute(
             "SELECT tags FROM clipboard_items WHERE id = ?", (item_id,)
@@ -39,13 +41,15 @@ def add_tag(item_id: int, tag: str) -> list[str]:
     if not tag.startswith("#"):
         tag = f"#{tag}"
 
-    current = get_tags(item_id)
-    if tag in current:
-        return current  # already there — nothing to do
-
-    updated = current + [tag]
     now = datetime.now().isoformat()
     with _db() as conn:
+        row = conn.execute(
+            "SELECT tags FROM clipboard_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        current = _parse_tags(row["tags"] or "") if row else []
+        if tag in current:
+            return current  # already there — nothing to do
+        updated = current + [tag]
         conn.execute(
             "UPDATE clipboard_items SET tags = ?, updated_at = ? WHERE id = ?",
             (_serialize_tags(updated), now, item_id),
@@ -62,13 +66,15 @@ def remove_tag(item_id: int, tag: str) -> list[str]:
     if not tag.startswith("#"):
         tag = f"#{tag}"
 
-    current = get_tags(item_id)
-    if tag not in current:
-        return current
-
-    updated = [t for t in current if t != tag]
     now = datetime.now().isoformat()
     with _db() as conn:
+        row = conn.execute(
+            "SELECT tags FROM clipboard_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        current = _parse_tags(row["tags"] or "") if row else []
+        if tag not in current:
+            return current
+        updated = [t for t in current if t != tag]
         conn.execute(
             "UPDATE clipboard_items SET tags = ?, updated_at = ? WHERE id = ?",
             (_serialize_tags(updated), now, item_id),
@@ -76,31 +82,16 @@ def remove_tag(item_id: int, tag: str) -> list[str]:
     return updated
 
 
-def get_items_by_tag(tag: str, limit: int = 200, offset: int = 0) -> list[dict]:
+def get_items_by_tag(
+    tag: str, limit: int = 200, offset: int = 0
+) -> list[dict]:
     """
     Return all items that contain the given tag.
     Pinned items first, then descending by date.
     """
-    tag = tag.strip().lower()
-    if not tag.startswith("#"):
-        tag = f"#{tag}"
+    from .queries import query_items
 
-    # Four LIKE patterns cover every position in the comma-separated string:
-    # exact match, tag at start, tag in middle, tag at end.
-    with _db() as conn:
-        cursor = conn.execute(
-            """
-            SELECT * FROM clipboard_items
-            WHERE tags = ?
-               OR tags LIKE ?
-               OR tags LIKE ?
-               OR tags LIKE ?
-            ORDER BY is_pinned DESC, created_at DESC
-            LIMIT ? OFFSET ?
-            """,
-            (tag, f"{tag},%", f"%,{tag},%", f"%,{tag}", limit, offset),
-        )
-        return [dict(row) for row in cursor.fetchall()]
+    return query_items(tag=tag, limit=limit, offset=offset)
 
 
 def get_all_tags() -> list[str]:
@@ -139,7 +130,8 @@ def rename_tag(old_tag: str, new_tag: str) -> int:
             now = datetime.now().isoformat()
             with _db() as conn:
                 conn.execute(
-                    "UPDATE clipboard_items SET tags = ?, updated_at = ? WHERE id = ?",
+                    "UPDATE clipboard_items SET tags = ?, updated_at = ? "
+                    "WHERE id = ?",
                     (_serialize_tags(tags), now, item["id"]),
                 )
             updated += 1
@@ -164,7 +156,8 @@ def delete_tag(tag: str) -> int:
             now = datetime.now().isoformat()
             with _db() as conn:
                 conn.execute(
-                    "UPDATE clipboard_items SET tags = ?, updated_at = ? WHERE id = ?",
+                    "UPDATE clipboard_items SET tags = ?, updated_at = ? "
+                    "WHERE id = ?",
                     (_serialize_tags(tags), now, item["id"]),
                 )
             updated += 1

@@ -28,7 +28,9 @@ classifiers = [
 ]
 dependencies = [
     "PyQt6",
-    "Pillow",
+    "Pillow>=11.3",
+    "pillow-heif>=1.0",
+    "qrcode>=8.2",
     "cryptography>=44",
     "packaging",
     "zeroconf",
@@ -42,7 +44,8 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/kareem2099/DotGhostBoard"
+Homepage = "https://dotsuite.dev/en/product/dotghostboard"
+Documentation = "https://github.com/kareem2099/DotGhostBoard#readme"
 Repository = "https://github.com/kareem2099/DotGhostBoard"
 Issues = "https://github.com/kareem2099/DotGhostBoard/issues"
 

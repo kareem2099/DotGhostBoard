@@ -12,8 +12,7 @@ v2.0.0 Cerberus — Phase 6 Dashboard Decomposition.
 """
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel, QPushButton, QWidget
-import pytest
+from PyQt6.QtWidgets import QLabel, QPushButton
 
 from core.constants import DEVICES_LIST_HEIGHT, SIDEBAR_WIDTH, TOP_BAR_HEIGHT
 from ui.components import (
@@ -24,10 +23,10 @@ from ui.components import (
     TopBarWidget,
 )
 
-
 # ══════════════════════════════════════════════════════════════════════════════
 # 1. SidebarWidget Tests
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def test_sidebar_dimensions(qapp):
     sidebar = SidebarWidget()
@@ -63,9 +62,57 @@ def test_sidebar_collapse(qapp):
     assert sidebar.isVisible()
 
 
+def test_sidebar_devices_empty_state_toggles(qapp):
+    sidebar = SidebarWidget()
+    sidebar.show()
+
+    assert sidebar.devices_list.count() == 0
+    assert not sidebar.devices_empty_label.isHidden()
+
+    sidebar.devices_list.addItem("Peer A")
+    assert sidebar.devices_list.count() == 1
+    assert sidebar.devices_empty_label.isHidden()
+
+    sidebar.devices_list.takeItem(0)
+    assert sidebar.devices_list.count() == 0
+    assert not sidebar.devices_empty_label.isHidden()
+
+
+def test_sidebar_media_count_updates_and_resets(qapp):
+    sidebar = SidebarWidget()
+    assert sidebar.media_btn.text() == "🖼️  Media Vault"
+
+    sidebar.set_media_count(12)
+    assert sidebar.media_btn.text() == "🖼️  Media Vault (12)"
+
+    sidebar.set_media_count(0)
+    assert sidebar.media_btn.text() == "🖼️  Media Vault"
+
+    sidebar.set_media_count(None)
+    assert sidebar.media_btn.text() == "🖼️  Media Vault"
+
+
+def test_stats_header_uses_all_copies_label(qapp):
+    from ui.widgets.stats_header import StatsHeaderCard
+
+    card = StatsHeaderCard()
+    card.update_stats(
+        {
+            "total": 2,
+            "total_today": 0,
+            "total_copies": 54,
+            "total_pinned": 2,
+            "all_time_top_preview": "demo",
+            "all_time_top_count": 44,
+        }
+    )
+    assert card.lbl_copies.text() == "⚡ All Copies: 54"
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # 2. TopBarWidget Tests
 # ══════════════════════════════════════════════════════════════════════════════
+
 
 def test_topbar_fixed_height(qapp):
     topbar = TopBarWidget()
@@ -129,10 +176,14 @@ def test_topbar_compact_mode(qapp):
 # 3. CardsView Tests
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def test_cards_view_structure(qapp):
     view = CardsView()
     assert view.widgetResizable()
-    assert view.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    assert (
+        view.horizontalScrollBarPolicy()
+        == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    )
     assert view.cards_container is not None
     assert view.cards_layout is not None
 
@@ -232,6 +283,7 @@ def test_cards_view_drop_emits_reordered_signal(qapp):
 # 4. BulkToolbar Tests
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def test_bulk_toolbar_initial_state(qapp):
     toolbar = BulkToolbar()
     assert not toolbar.hint_strip.isHidden()
@@ -274,8 +326,12 @@ def test_bulk_toolbar_action_signals(qapp):
     toolbar.update_selection_count(2)
 
     signals_received = []
-    toolbar.pin_all_requested.connect(lambda pin: signals_received.append(f"pin_{pin}"))
-    toolbar.delete_all_requested.connect(lambda: signals_received.append("delete"))
+    toolbar.pin_all_requested.connect(
+        lambda pin: signals_received.append(f"pin_{pin}")
+    )
+    toolbar.delete_all_requested.connect(
+        lambda: signals_received.append("delete")
+    )
     toolbar.export_requested.connect(lambda: signals_received.append("export"))
     toolbar.add_tag_requested.connect(lambda: signals_received.append("tag"))
     toolbar.cancel_requested.connect(lambda: signals_received.append("cancel"))
@@ -304,6 +360,7 @@ def test_bulk_toolbar_action_signals(qapp):
 # 5. DashboardTrayManager Tests
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def test_tray_manager_icon_generation(qapp):
     icon = DashboardTrayManager.make_tray_icon()
     assert not icon.isNull()
@@ -319,13 +376,19 @@ def test_tray_manager_tooltips(qapp):
     manager = DashboardTrayManager()
     manager.setup_tray()
 
-    manager.update_menu_and_tooltip(is_locked=True, is_monitoring_paused=False, has_password=True)
+    manager.update_menu_and_tooltip(
+        is_locked=True, is_monitoring_paused=False, has_password=True
+    )
     assert "Locked" in manager.tray.toolTip()
 
-    manager.update_menu_and_tooltip(is_locked=False, is_monitoring_paused=True, has_password=True)
+    manager.update_menu_and_tooltip(
+        is_locked=False, is_monitoring_paused=True, has_password=True
+    )
     assert "Monitoring paused" in manager.tray.toolTip()
 
-    manager.update_menu_and_tooltip(is_locked=False, is_monitoring_paused=False, has_password=True)
+    manager.update_menu_and_tooltip(
+        is_locked=False, is_monitoring_paused=False, has_password=True
+    )
     assert "Monitoring clipboard" in manager.tray.toolTip()
 
 
@@ -334,14 +397,18 @@ def test_tray_manager_context_menu_actions(qapp):
     manager.setup_tray()
 
     # When locked: unlock action should be present, settings should not
-    manager.update_menu_and_tooltip(is_locked=True, is_monitoring_paused=False, has_password=True)
+    manager.update_menu_and_tooltip(
+        is_locked=True, is_monitoring_paused=False, has_password=True
+    )
     menu = manager.tray.contextMenu()
     action_texts = [a.text() for a in menu.actions() if a.text()]
     assert any("Unlock" in t for t in action_texts)
     assert not any("Settings" in t for t in action_texts)
 
     # When unlocked: settings & pause monitoring should be present
-    manager.update_menu_and_tooltip(is_locked=False, is_monitoring_paused=False, has_password=True)
+    manager.update_menu_and_tooltip(
+        is_locked=False, is_monitoring_paused=False, has_password=True
+    )
     menu = manager.tray.contextMenu()
     action_texts = [a.text() for a in menu.actions() if a.text()]
     assert any("Settings" in t for t in action_texts)

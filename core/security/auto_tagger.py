@@ -34,48 +34,53 @@ _RE_URL = re.compile(
     re.IGNORECASE,
 )
 
-_RE_EMAIL = re.compile(
-    r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
-)
+_RE_EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 
 _RE_IPV4 = re.compile(
     r"\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}"
     r"(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b"
 )
 
-_RE_IPV6 = re.compile(
-    r"\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{1,4}\b"
-)
+_RE_IPV6 = re.compile(r"\b(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{1,4}\b")
 
 _RE_PHONE = re.compile(
-    r"(?:\+\d{1,3}[\s\-]?)?(?:\(?\d{2,4}\)?[\s\-]?)?\d{3,4}[\s\-]?\d{3,4}(?:[\s\-]?\d{1,4})?"
+    r"(?:\+\d{1,3}[\s\-]?)?(?:\(?\d{2,4}\)?[\s\-]?)?"
+    r"\d{3,4}[\s\-]?\d{3,4}(?:[\s\-]?\d{1,4})?"
 )
 
 _RE_PATH = re.compile(
-    r"(?:/[a-zA-Z0-9_.~\-]+){2,}|"             # Unix absolute
-    r"[A-Za-z]:\\(?:[^\\/:*?\"<>|\r\n]+\\?)+"   # Windows absolute
+    r"(?:/[a-zA-Z0-9_.~\-]+){2,}|"  # Unix absolute
+    r"[A-Za-z]:\\(?:[^\\/:*?\"<>|\r\n]+\\?)+"  # Windows absolute
 )
 
 _RE_HEX_HASH = re.compile(
-    r"\b[0-9a-fA-F]{32,64}\b"   # MD5 (32) to SHA-256 (64)
+    r"\b[0-9a-fA-F]{32,64}\b"  # MD5 (32) to SHA-256 (64)
 )
 
 # High-entropy secret patterns (JWT, API keys, tokens)
 _RE_SECRET_PATTERNS = [
-    re.compile(r"ghp_[A-Za-z0-9]{36,}"),                         # GitHub PAT
-    re.compile(r"ghs_[A-Za-z0-9]{36,}"),                         # GitHub server token
-    re.compile(r"github_pat_[A-Za-z0-9_]{82,}"),                 # GitHub fine-grained
-    re.compile(r"AKIA[0-9A-Z]{16}"),                              # AWS Access Key
-    re.compile(r"sk-[A-Za-z0-9]{32,}"),                          # OpenAI / Stripe
-    re.compile(r"xox[baprs]-[A-Za-z0-9\-]{10,}"),                # Slack tokens
-    re.compile(r"eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,}"), # JWT
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"), # PEM keys
+    re.compile(r"ghp_[A-Za-z0-9]{36,}"),  # GitHub PAT
+    re.compile(r"ghs_[A-Za-z0-9]{36,}"),
+    # GitHub server token
+    # GitHub fine-grained
+    re.compile(r"github_pat_[A-Za-z0-9_]{82,}"),
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    # AWS Access Key
+    re.compile(r"sk-[A-Za-z0-9]{32,}"),
+    # OpenAI / Stripe
+    re.compile(r"xox[baprs]-[A-Za-z0-9\-]{10,}"),  # Slack tokens
+    re.compile(r"eyJ[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,}"),  # JWT
+    re.compile(
+        r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+    ),  # PEM keys
 ]
 
 # Code heuristics: at least one of these patterns in a multi-line text
 _CODE_KEYWORDS = re.compile(
-    r"\b(?:def |class |import |from |function |const |let |var |return |if |else |for |while |"
-    r"printf|cout|System\.out|#include|public static|async |await |lambda |->|=>)\b"
+    r"\b(?:def |class |import |from |function |const |let |var |return |if"
+    r" |else |for |while |"
+    r"printf|cout|System\.out|#include|public static|async |await |lambda"
+    r" |->|=>)\b"
 )
 
 _CODE_BRACKETS = re.compile(r"[\{\}\[\];]{3,}")  # dense brackets/semicolons
@@ -85,22 +90,34 @@ _CODE_BRACKETS = re.compile(r"[\{\}\[\];]{3,}")  # dense brackets/semicolons
 # Entropy helper (same as in secret_dialog.py)
 # ─────────────────────────────────────────────────────────────
 
+
 def _entropy_bits(text: str) -> float:
     """Estimate Shannon-style entropy bits for a string."""
     if not text:
         return 0.0
     pool = 0
-    if any(c in string.ascii_lowercase for c in text): pool += 26
-    if any(c in string.ascii_uppercase for c in text): pool += 26
-    if any(c in string.digits           for c in text): pool += 10
-    if any(c not in string.ascii_letters + string.digits for c in text): pool += 32
-    if pool == 0: pool = 26
+    if any(c in string.ascii_lowercase for c in text):
+        pool += 26
+    if any(c in string.ascii_uppercase for c in text):
+        pool += 26
+    if any(c in string.digits for c in text):
+        pool += 10
+    if any(c not in string.ascii_letters + string.digits for c in text):
+        pool += 32
+    if pool == 0:
+        pool = 26
     return math.log2(pool) * len(text)
 
 
 # ─────────────────────────────────────────────────────────────
 # Public API
 # ─────────────────────────────────────────────────────────────
+
+
+# Cap regex/JSON scanning so huge clipboard payloads never stall the UI thread.
+MAX_AUTO_TAG_CHARS = 65_536
+MAX_JSON_TAG_CHARS = 32_768
+
 
 def detect_tags(content: str) -> list[str]:
     """
@@ -114,7 +131,10 @@ def detect_tags(content: str) -> list[str]:
         return []
 
     tags: list[str] = []
-    text = content.strip()
+    truncated = len(content) > MAX_AUTO_TAG_CHARS
+    text = (content[:MAX_AUTO_TAG_CHARS] if truncated else content).strip()
+    if not text:
+        return []
 
     # ── #link ────────────────────────────────────────────────
     if _RE_URL.search(text):
@@ -143,7 +163,13 @@ def detect_tags(content: str) -> list[str]:
             is_secret = True
             break
     # High-entropy single-line string (≥ 90 bits, no spaces, 16+ chars)
-    if not is_secret and len(text) >= 16 and " " not in text and "\n" not in text:
+    if (
+        not is_secret
+        and not truncated
+        and len(text) >= 16
+        and " " not in text
+        and "\n" not in text
+    ):
         if _entropy_bits(text) >= 90:
             is_secret = True
     if is_secret:
@@ -151,9 +177,13 @@ def detect_tags(content: str) -> list[str]:
 
     # ── #json ────────────────────────────────────────────────
     stripped = text.lstrip()
-    if stripped.startswith(("{", "[")):
+    if (
+        not truncated
+        and len(stripped) <= MAX_JSON_TAG_CHARS
+        and stripped.startswith(("{", "["))
+    ):
         try:
-            json.loads(text)
+            json.loads(stripped)
             tags.append("#json")
         except (json.JSONDecodeError, ValueError):
             pass
@@ -175,6 +205,7 @@ def apply_auto_tags(item_id: int, content: str) -> list[str]:
     """
     try:
         from core import storage
+
         new_tags = detect_tags(content)
         if not new_tags:
             return []

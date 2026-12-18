@@ -8,8 +8,6 @@ Run:
 """
 
 import os
-import tempfile
-import shutil
 import pytest
 
 from core import thumbnailer
@@ -29,7 +27,9 @@ def tmp_thumb_dir(tmp_path):
 # ════════════════════════════════════════════
 class TestExtractVideoThumb:
     def test_returns_none_for_nonexistent_file(self, tmp_thumb_dir):
-        result = thumbnailer.extract_video_thumb("/nonexistent/video.mp4", item_id=1)
+        result = thumbnailer.extract_video_thumb(
+            "/nonexistent/video.mp4", item_id=1
+        )
         assert result is None
 
     def test_returns_none_for_empty_path(self, tmp_thumb_dir):
@@ -70,7 +70,8 @@ class TestExtractVideoThumb:
         assert result is None
 
     def test_returns_thumb_path_on_success(self, tmp_thumb_dir, monkeypatch):
-        """On ffmpeg success (returncode 0 + file exists), returns correct path."""
+        """On ffmpeg success (returncode 0 + file exists), returns correct
+        path."""
         import subprocess
 
         expected_out = os.path.join(tmp_thumb_dir, "99.png")
@@ -120,4 +121,4 @@ class TestDeleteThumb:
         assert not os.path.isfile(path)
 
     def test_no_error_when_thumb_missing(self, tmp_thumb_dir):
-        thumbnailer.delete_thumb(item_id=9999)   # should not raise
+        thumbnailer.delete_thumb(item_id=9999)  # should not raise

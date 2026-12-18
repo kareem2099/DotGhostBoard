@@ -19,6 +19,7 @@ Channel = Literal["stable", "beta", "alpha"]
 #  Helpers
 # ─────────────────────────────────────────────
 
+
 def _parse_version(tag: str) -> Optional[Version]:
     """
     Strip leading 'v', normalize dash-style pre-release suffixes to PEP 440,
@@ -32,11 +33,18 @@ def _parse_version(tag: str) -> Optional[Version]:
     v2.0.0         → 2.0.0
     """
     import re
+
     normalized = tag.lstrip("v")
     # Normalize  -alpha.N / -beta.N / -rc.N  → aN / bN / rcN
-    normalized = re.sub(r"-alpha\.(\d+)$", r"a\1", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"-beta\.(\d+)$",  r"b\1", normalized, flags=re.IGNORECASE)
-    normalized = re.sub(r"-rc\.(\d+)$",    r"rc\1", normalized, flags=re.IGNORECASE)
+    normalized = re.sub(
+        r"-alpha\.(\d+)$", r"a\1", normalized, flags=re.IGNORECASE
+    )
+    normalized = re.sub(
+        r"-beta\.(\d+)$", r"b\1", normalized, flags=re.IGNORECASE
+    )
+    normalized = re.sub(
+        r"-rc\.(\d+)$", r"rc\1", normalized, flags=re.IGNORECASE
+    )
     try:
         return Version(normalized)
     except InvalidVersion:
@@ -98,6 +106,7 @@ def _current_arch_tokens() -> list[str]:
 #  Public API
 # ─────────────────────────────────────────────
 
+
 def check_for_updates(
     current_version: str,
     channel: Channel = "stable",
@@ -118,8 +127,9 @@ def check_for_updates(
     current = _parse_version(current_version)
     if current is None:
         print(
-            f"[Updater] Cannot parse current version '{current_version}'"
-            " — skipping update check."
+            "[Updater] Cannot parse current version '"
+            f"{current_version}"
+            "' — skipping update check."
         )
         return None
 
@@ -137,15 +147,20 @@ def check_for_updates(
         return None
 
     best_version: Optional[Version] = None
-    best_release: Optional[dict]    = None
+    best_release: Optional[dict] = None
 
     for release in releases:
+        if release.get("draft"):
+            continue
+
         tag = release.get("tag_name", "").strip()
-        v   = _parse_version(tag)
+        v = _parse_version(tag)
         if v is None:
             continue  # silently ignore unparseable tags
 
         release_type = _classify_release(v)
+        if release.get("prerelease") and release_type == "stable":
+            release_type = "beta"
         if not _release_matches_channel(release_type, channel):
             continue  # not visible on this channel
 
@@ -154,15 +169,17 @@ def check_for_updates(
 
         if best_version is None or v > best_version:
             best_version = v
-            best_release = release
+            best_release = (release, release_type)
 
     if best_release is None:
         return None
 
+    release_data, release_type = best_release
     return {
-        "version": best_release.get("tag_name", ""),
-        "body":    best_release.get("body", "No release notes provided."),
-        "assets":  best_release.get("assets", []),
+        "version": release_data.get("tag_name", ""),
+        "channel": release_type,
+        "body": release_data.get("body", "No release notes provided."),
+        "assets": release_data.get("assets", []),
     }
 
 
@@ -187,7 +204,8 @@ def identify_platform_asset(
     arch_tokens = _current_arch_tokens()
 
     def _arch_match(name: str) -> bool:
-        """True when the asset name contains any of the running machine's arch tokens."""
+        """True when the asset name contains any of the running machine's arch
+        tokens."""
         name_lower = name.lower()
         return any(t in name_lower for t in arch_tokens)
 
@@ -204,7 +222,7 @@ def identify_platform_asset(
 
     for asset in assets:
         name = asset.get("name", "").lower()
-        url  = asset.get("browser_download_url")
+        url = asset.get("browser_download_url")
         if not url:
             continue
 
@@ -237,11 +255,11 @@ def download_update(url: str, output_path: str, progress_callback=None):
         url,
         headers={"User-Agent": "DotGhostBoard-Updater"},
     )
-    try:                                   # FIX #4 — robust error handling
+    try:  # FIX #4 — robust error handling
         with urllib.request.urlopen(req, timeout=30) as response:
-            total_size  = int(response.getheader("Content-Length", 0))
-            chunk_size  = 8192
-            downloaded  = 0
+            total_size = int(response.getheader("Content-Length", 0))
+            chunk_size = 8192
+            downloaded = 0
 
             with open(output_path, "wb") as f:
                 while True:
@@ -255,9 +273,13 @@ def download_update(url: str, output_path: str, progress_callback=None):
                         progress_callback(percent)
 
     except urllib.error.URLError as exc:
-        raise RuntimeError(f"[Updater] Network error during download: {exc}") from exc
+        raise RuntimeError(
+            f"[Updater] Network error during download: {exc}"
+        ) from exc
     except OSError as exc:
-        raise RuntimeError(f"[Updater] I/O error writing '{output_path}': {exc}") from exc
+        raise RuntimeError(
+            f"[Updater] I/O error writing '{output_path}': {exc}"
+        ) from exc
 
 
 def apply_update(downloaded_file: str, asset_url: str):
@@ -267,7 +289,6 @@ def apply_update(downloaded_file: str, asset_url: str):
     import stat
     import subprocess
     import shutil
-    import tempfile
 
     ext = os.path.splitext(downloaded_file)[1].lower()
 
@@ -275,7 +296,9 @@ def apply_update(downloaded_file: str, asset_url: str):
     if ext == ".appimage" or asset_url.lower().endswith(".appimage"):
         current_appimage = os.environ.get("APPIMAGE")
         if not current_appimage:
-            raise RuntimeError("Cannot apply AppImage update: $APPIMAGE env var is missing.")
+            raise RuntimeError(
+                "Cannot apply AppImage update: $APPIMAGE env var is missing."
+            )
 
         old_file = current_appimage + ".old"
         if os.path.exists(old_file):
@@ -303,7 +326,7 @@ def apply_update(downloaded_file: str, asset_url: str):
 
         # FIX #3 — shlex.quote prevents shell-injection and handles paths
         #           that contain spaces or special characters.
-        safe_path   = shlex.quote(downloaded_file)
+        safe_path = shlex.quote(downloaded_file)
         script_dir = os.path.expanduser("~/.local/share/dotghostboard/updates")
         os.makedirs(script_dir, exist_ok=True)
         script_path = os.path.join(script_dir, "dotghostboard_install.sh")
@@ -312,10 +335,10 @@ def apply_update(downloaded_file: str, asset_url: str):
             f.write("#!/bin/sh\n")
             f.write(f"dpkg -i {safe_path}\n")
             f.write(f"rm -f {safe_path}\n")
-            f.write("rm -f \"$0\"\n")
+            f.write('rm -f "$0"\n')
 
         os.chmod(script_path, 0o755)
-        
+
         try:
             subprocess.Popen(["pkexec", script_path])
         except Exception as e:

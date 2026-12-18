@@ -40,7 +40,9 @@ class TestStorageContracts:
         assert "created_at" in item
         assert "updated_at" in item
 
-    def test_duplicate_text_updates_timestamp_and_returns_existing_id(self, tmp_storage):
+    def test_duplicate_text_updates_timestamp_and_returns_existing_id(
+        self, tmp_storage
+    ):
         id1 = storage.add_item("text", "same text")
         before = storage.get_item_by_id(id1)
 
@@ -57,7 +59,7 @@ class TestStorageContracts:
     def test_pinned_and_copy_count_contracts(self, tmp_storage):
         item_id = storage.add_item("text", "pin and copy test")
         assert storage.get_item_by_id(item_id)["copy_count"] == 1
-        
+
         # Pinned toggle
         assert storage.toggle_pin(item_id) is True
         item = storage.get_item_by_id(item_id)
@@ -114,7 +116,9 @@ class TestStorageContracts:
         assert coll_id > 0
 
         collections = storage.get_collections()
-        assert any(c["name"] == "Work" and c["id"] == coll_id for c in collections)
+        assert any(
+            c["name"] == "Work" and c["id"] == coll_id for c in collections
+        )
 
         item_id = storage.add_item("text", "work related note")
         storage.move_to_collection(item_id, coll_id)
@@ -134,7 +138,9 @@ class TestStorageContracts:
         assert item["collection_id"] is None
 
     def test_trusted_peers_contract(self, tmp_storage):
-        storage.add_trusted_peer("peer_01", "Laptop", "shared_sec_key", "192.168.1.100")
+        storage.add_trusted_peer(
+            "peer_01", "Laptop", "shared_sec_key", "192.168.1.100"
+        )
         assert storage.is_peer_trusted("peer_01") is True
         assert storage.is_peer_trusted("unknown_peer") is False
 
@@ -192,14 +198,20 @@ class TestStorageContracts:
 
 class TestLegacyMigrationContract:
     """
-    Ensures that existing databases with PRAGMA user_version = 0 (created by earlier v1.x versions)
+    Ensures that existing databases with PRAGMA user_version = 0 (created by
+    earlier v1.x versions)
     migrate smoothly without losing any user data.
     """
-    def test_v157_database_migrates_without_data_loss(self, tmp_path, monkeypatch):
+
+    def test_v157_database_migrates_without_data_loss(
+        self, tmp_path, monkeypatch
+    ):
         fixture_path = os.path.join(
             os.path.dirname(__file__), "fixtures", "v1_5_7_ghost.db"
         )
-        assert os.path.exists(fixture_path), "Fixture v1_5_7_ghost.db must exist"
+        assert os.path.exists(
+            fixture_path
+        ), "Fixture v1_5_7_ghost.db must exist"
 
         target_db = str(tmp_path / "migrated_ghost.db")
         shutil.copyfile(fixture_path, target_db)
@@ -246,11 +258,14 @@ class TestLegacyMigrationContract:
         # 4. Verify user_version was stamped correctly
         import sqlite3
         from core.storage.migrations import CURRENT_SCHEMA_VERSION
+
         with sqlite3.connect(target_db) as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         assert version == CURRENT_SCHEMA_VERSION
 
-    def test_fresh_database_initializes_with_current_version(self, tmp_path, monkeypatch):
+    def test_fresh_database_initializes_with_current_version(
+        self, tmp_path, monkeypatch
+    ):
         import sqlite3
         from core.storage.migrations import CURRENT_SCHEMA_VERSION
 
@@ -276,6 +291,7 @@ class TestLegacyMigrationContract:
 class TestPathOverridesContract:
     def test_media_paths_dynamic_override(self, tmp_path, monkeypatch):
         import core.storage as st
+
         custom_thumb = str(tmp_path / "custom_thumbs")
         custom_captures = str(tmp_path / "custom_captures")
 

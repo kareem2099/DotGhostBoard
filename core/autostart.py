@@ -11,7 +11,8 @@ Adheres strictly to the Freedesktop XDG Desktop Entry Specification:
 - Dynamic XDG resolution: respects $XDG_CONFIG_HOME and $XDG_CONFIG_DIRS
 - Unified Desktop ID: dotghostboard.desktop
 - XDG Masking: writes Hidden=true to user autostart if system autostart exists
-- Execution target priority: APPIMAGE -> sys.frozen -> sys.executable -> fallback
+- Execution target priority: APPIMAGE -> sys.frozen -> sys.executable ->
+fallback
 - Desktop Entry Exec string escaping (% -> %%, quotes, reserved characters)
 """
 
@@ -28,15 +29,19 @@ LEGACY_FILENAMES = ["DotGhostBoard.desktop"]
 @dataclass
 class AutostartResult:
     """Represents the outcome or current status of an autostart operation."""
+
     enabled: bool
-    source: str       # "user", "system", "user_override", "none"
+    source: str  # "user", "system", "user_override", "none"
     path: str
     message: str = ""
 
 
 def get_user_autostart_dir() -> str:
-    """Return the user autostart directory per XDG Base Directory Specification."""
-    config_home = os.environ.get("XDG_CONFIG_HOME", "").strip() or os.path.expanduser("~/.config")
+    """Return the user autostart directory per XDG Base Directory
+    Specification."""
+    config_home = os.environ.get(
+        "XDG_CONFIG_HOME", ""
+    ).strip() or os.path.expanduser("~/.config")
     return os.path.join(config_home, "autostart")
 
 
@@ -46,7 +51,8 @@ def get_user_autostart_file() -> str:
 
 
 def get_system_autostart_files() -> list[str]:
-    """Return all potential system-wide autostart paths parsed from XDG_CONFIG_DIRS."""
+    """Return all potential system-wide autostart paths parsed from
+    XDG_CONFIG_DIRS."""
     dirs_env = os.environ.get("XDG_CONFIG_DIRS", "").strip() or "/etc/xdg"
     system_dirs = [d.strip() for d in dirs_env.split(":") if d.strip()]
     return [os.path.join(d, "autostart", DESKTOP_ID) for d in system_dirs]
@@ -59,7 +65,8 @@ DEFAULT_SYSTEM_AUTOSTART_FILE = "/etc/xdg/autostart/dotghostboard.desktop"
 
 
 def _escape_exec_arg(arg: str) -> str:
-    """Escape an argument according to Freedesktop Desktop Entry Exec key rules.
+    """Escape an argument according to Freedesktop Desktop Entry Exec key
+    rules.
 
     - Literal '%' is a field-code prefix and must be escaped as '%%'
     - Double quotes '"' and backslashes '\\' are escaped
@@ -112,13 +119,17 @@ def get_current_launch_command() -> tuple[str, str]:
 
     # 4. Fallback to system installation if present
     if os.path.isfile("/usr/bin/dotghostboard"):
-        return format_exec_line("/usr/bin/dotghostboard", ["--startup"]), "dotghostboard"
+        return (
+            format_exec_line("/usr/bin/dotghostboard", ["--startup"]),
+            "dotghostboard",
+        )
 
     return format_exec_line("dotghostboard", ["--startup"]), "dotghostboard"
 
 
 def _is_file_hidden(path: str) -> bool:
-    """Parse desktop file to check if Hidden=true or X-GNOME-Autostart-enabled=false."""
+    """Parse desktop file to check if Hidden=true or
+    X-GNOME-Autostart-enabled=false."""
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -140,7 +151,8 @@ def get_autostart_state(
     system_file: str | None = None,
     system_files: list[str] | None = None,
 ) -> AutostartResult:
-    """Query current autostart state considering user overrides and XDG system defaults."""
+    """Query current autostart state considering user overrides and XDG system
+    defaults."""
     u_file = user_file or get_user_autostart_file()
 
     # 1. User override check
@@ -160,7 +172,11 @@ def get_autostart_state(
         )
 
     # 2. System-wide default check (searches all dirs in XDG_CONFIG_DIRS)
-    s_files = [system_file] if system_file else (system_files or get_system_autostart_files())
+    s_files = (
+        [system_file]
+        if system_file
+        else (system_files or get_system_autostart_files())
+    )
     for s_file in s_files:
         if os.path.isfile(s_file):
             if _is_file_hidden(s_file):
@@ -199,7 +215,8 @@ def enable_autostart(
     command: str | None = None,
     icon: str | None = None,
 ) -> AutostartResult:
-    """Enable autostart for the current user pointing to the active or specified runtime."""
+    """Enable autostart for the current user pointing to the active or
+    specified runtime."""
     u_file = user_file or get_user_autostart_file()
     u_dir = os.path.dirname(u_file)
 
@@ -254,17 +271,24 @@ def disable_autostart(
     system_file: str | None = None,
     system_files: list[str] | None = None,
 ) -> AutostartResult:
-    """Disable autostart. Masks system-wide entry with Hidden=true if present."""
+    """
+    Disable autostart. Masks system-wide entry with Hidden=true if present.
+    """
     u_file = user_file or get_user_autostart_file()
     u_dir = os.path.dirname(u_file)
 
     migrate_legacy_entries(u_dir)
 
-    s_files = [system_file] if system_file else (system_files or get_system_autostart_files())
+    s_files = (
+        [system_file]
+        if system_file
+        else (system_files or get_system_autostart_files())
+    )
     system_exists = any(os.path.isfile(sf) for sf in s_files)
 
     if system_exists:
-        # XDG Masking: write Hidden=true in user directory to override system entry
+        # XDG Masking: write Hidden=true in user directory to override system
+        # entry
         exec_cmd, icon = get_current_launch_command()
         content = f"""[Desktop Entry]
 Type=Application

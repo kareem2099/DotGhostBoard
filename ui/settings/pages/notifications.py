@@ -1,6 +1,14 @@
-"""Desktop notification preferences and a preview using the native transport."""
+"""
+Desktop notification preferences and a preview using the native transport.
+"""
 
-from PyQt6.QtWidgets import QCheckBox, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 
 def build_notifications_tab(dialog):
@@ -16,7 +24,8 @@ def build_notifications_tab(dialog):
     )
     layout.addWidget(dialog._notifications_enabled)
     hint = QLabel(
-        "Apply changes with Save. Secret protection and in-app review prompts stay active."
+        "Apply changes with Save. Secret protection and in-app review "
+        "prompts stay active."
     )
     hint.setWordWrap(True)
     layout.addWidget(hint)
@@ -37,7 +46,9 @@ def build_notifications_tab(dialog):
         "Uses your desktop's notification sound preferences where supported.\n"
         "Independent of clipboard capture sounds in General."
     )
-    privacy = QLabel("Notification previews never include passwords or Vault item names.")
+    privacy = QLabel(
+        "Notification previews never include passwords or Vault item names."
+    )
     privacy.setWordWrap(True)
     layout.addWidget(privacy)
 
@@ -62,12 +73,15 @@ def build_notifications_tab(dialog):
         def result(delivered):
             status.setText(
                 "Sent to your desktop. If it is hidden, check Do Not Disturb."
-                if delivered else "Desktop notifications are unavailable in this session."
+                if delivered
+                else ("Desktop notifications are unavailable in this session.")
             )
 
         queued = send_desktop_notification(
-            "DotGhostBoard", "Desktop notifications are enabled.",
-            sound=dialog._notification_sound.isChecked(), on_result=result,
+            "DotGhostBoard",
+            "Desktop notifications are enabled.",
+            sound=dialog._notification_sound.isChecked(),
+            on_result=result,
         )
         if not queued:
             result(False)

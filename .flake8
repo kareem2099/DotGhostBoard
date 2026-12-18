@@ -1,0 +1,22 @@
+[flake8]
+max-line-length = 79
+exclude =
+    .git,
+    .agents,
+    .aws,
+    .codex,
+    .pytest_cache,
+    __pycache__,
+    *.egg-info,
+    .eggs,
+    venv,
+    .venv,
+    env,
+    .env,
+    build,
+    dist,
+    AppDir,
+    backups,
+    articles,
+    dotghostboard_*,
+    dotghostboard-*

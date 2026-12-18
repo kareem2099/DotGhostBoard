@@ -5,7 +5,6 @@ Test suite for Issue #2: PRIMARY mouse selection clipboard monitoring,
 debouncing, settings persistence, and drag fragment consolidation.
 """
 
-import time
 import pytest
 from unittest.mock import MagicMock
 from PyQt6.QtWidgets import QApplication
@@ -19,6 +18,7 @@ from ui.settings._io import _DEFAULTS
 
 
 from core import storage
+
 
 @pytest.fixture
 def qapp():
@@ -44,7 +44,8 @@ def isolated_settings(tmp_path, monkeypatch):
     return test_settings_path
 
 
-# ── 1. Settings & Defaults Tests ──────────────────────────────────────────────
+# ── 1. Settings & Defaults Tests ────────────────────────────────────────
+
 
 def test_default_settings_primary_selection_disabled(isolated_settings):
     """PRIMARY monitoring must be disabled by default (opt-in)."""
@@ -67,7 +68,8 @@ def test_settings_dialog_toggle_persists(qapp, isolated_settings):
     assert updated["monitor_primary_selection"] is True
 
 
-# ── 2. QtClipboardBackend Unit Tests ──────────────────────────────────────────
+# ── 2. QtClipboardBackend Unit Tests ────────────────────────────────────
+
 
 def test_qt_backend_set_monitor_primary(qapp):
     """Enabling/disabling primary monitoring starts/stops debounce timer."""
@@ -90,7 +92,8 @@ def test_qt_backend_set_monitor_primary(qapp):
 
 
 def test_qt_backend_debounces_rapid_selection_events(qapp, monkeypatch):
-    """Multiple rapid selectionChanged events trigger only one event after timeout."""
+    """Multiple rapid selectionChanged events trigger only one event after
+    timeout."""
     backend = QtClipboardBackend()
     backend.start()
     backend.set_monitor_primary(True)
@@ -147,7 +150,8 @@ def test_qt_backend_ignores_single_character_and_empty(qapp):
 
 
 def test_qt_backend_password_manager_secret_ignored(qapp):
-    """Selections flagged with x-kde-passwordManagerHint == 'secret' are ignored."""
+    """Selections flagged with x-kde-passwordManagerHint == 'secret' are
+    ignored."""
     backend = QtClipboardBackend()
     backend.start()
     backend.set_monitor_primary(True)
@@ -167,7 +171,8 @@ def test_qt_backend_password_manager_secret_ignored(qapp):
     assert len(events) == 0
 
 
-# ── 3. Watcher & Fragment Consolidation Tests ─────────────────────────────────
+# ── 3. Watcher & Fragment Consolidation Tests ───────────────────────────
+
 
 def test_watcher_primary_fragment_consolidation(qapp, isolated_storage):
     """
@@ -314,7 +319,9 @@ def test_mouse_badge_rendered_on_card(qapp, isolated_storage):
 
 
 def test_middle_click_copies_to_primary(qapp):
-    """Middle-clicking a card puts its text into the PRIMARY selection buffer."""
+    """
+    Middle-clicking a card puts its text into the PRIMARY selection buffer.
+    """
     from ui.controllers.history_controller import HistoryController
     from PyQt6.QtGui import QClipboard
 
@@ -337,18 +344,25 @@ def test_middle_click_copies_to_primary(qapp):
         mp.setattr(QApplication, "clipboard", lambda: mock_clipboard)
         hc.on_card_middle_clicked(42)
 
-    mock_clipboard.setText.assert_called_with("Quick middle click paste", QClipboard.Mode.Selection)
+    mock_clipboard.setText.assert_called_with(
+        "Quick middle click paste", QClipboard.Mode.Selection
+    )
     assert any("PRIMARY buffer" in msg for msg in status_messages)
 
 
-def test_capture_sound_invoked_when_enabled(qapp, isolated_storage, monkeypatch):
-    """When capture sound is enabled in settings/watcher, play_capture_sound is called."""
+def test_capture_sound_invoked_when_enabled(
+    qapp, isolated_storage, monkeypatch
+):
+    """When capture sound is enabled in settings/watcher, play_capture_sound is
+    called."""
     watcher = ClipboardWatcher()
     watcher._running = True
     watcher.set_capture_sound_enabled(True)
 
     sound_played = []
-    monkeypatch.setattr("core.audio.play_capture_sound", lambda: sound_played.append(True))
+    monkeypatch.setattr(
+        "core.audio.play_capture_sound", lambda: sound_played.append(True)
+    )
 
     ev = ClipboardEvent(
         content_type="text",
@@ -361,7 +375,8 @@ def test_capture_sound_invoked_when_enabled(qapp, isolated_storage, monkeypatch)
 
 
 def test_primary_syncs_to_system_clipboard(qapp):
-    """When sync_primary_to_clipboard is True, text is synced to QClipboard.Mode.Clipboard for Ctrl+V."""
+    """When sync_primary_to_clipboard is True, text is synced to
+    QClipboard.Mode.Clipboard for Ctrl+V."""
     from PyQt6.QtGui import QClipboard
 
     backend = QtClipboardBackend()
@@ -383,12 +398,15 @@ def test_primary_syncs_to_system_clipboard(qapp):
 
     assert len(events) == 1
     # Verify it updated the standard CLIPBOARD buffer for Ctrl+V
-    mock_clipboard.setText.assert_called_with("Selected for Ctrl+V", QClipboard.Mode.Clipboard)
+    mock_clipboard.setText.assert_called_with(
+        "Selected for Ctrl+V", QClipboard.Mode.Clipboard
+    )
     assert backend._is_self_paste is False
 
 
 def test_paste_item_syncs_both_clipboard_and_primary(qapp):
-    """paste_item updates both CLIPBOARD (Ctrl+V) and PRIMARY (Middle-click) buffers."""
+    """paste_item updates both CLIPBOARD (Ctrl+V) and PRIMARY (Middle-click)
+    buffers."""
     from PyQt6.QtGui import QClipboard
 
     backend = QtClipboardBackend()
@@ -400,11 +418,14 @@ def test_paste_item_syncs_both_clipboard_and_primary(qapp):
     backend.paste_item({"type": "text", "content": "Pasted anywhere"})
 
     mock_clipboard.setText.assert_any_call("Pasted anywhere")
-    mock_clipboard.setText.assert_any_call("Pasted anywhere", QClipboard.Mode.Selection)
+    mock_clipboard.setText.assert_any_call(
+        "Pasted anywhere", QClipboard.Mode.Selection
+    )
 
 
 def test_validate_audio_file_rejects_long_or_large_files(tmp_path):
-    """Ensure audio validator rejects long songs (like Umm Kulthum) and files > 1.5MB."""
+    """Ensure audio validator rejects long songs (like Umm Kulthum) and files >
+    1.5MB."""
     import wave
     import struct
     import shutil
@@ -412,6 +433,7 @@ def test_validate_audio_file_rejects_long_or_large_files(tmp_path):
 
     # 1. Bundled short UI pop is valid
     from core.paths import resource_path
+
     ghost_pop = resource_path("data", "assets", "sounds", "ghost_pop.wav")
     valid, msg = validate_audio_file(ghost_pop)
     assert valid is True
@@ -454,7 +476,8 @@ def test_primary_monitoring_stops_and_resumes(qapp, isolated_storage):
     backend._on_selection_changed()
     watcher.stop()
     backend._on_selection_changed()
-    backend._on_primary_debounce_timeout()  # A queued timeout must also be harmless.
+    # A queued timeout must also be harmless.
+    backend._on_primary_debounce_timeout()
     QTest.qWait(30)
     assert storage.get_all_items() == []
     clipboard.setText.assert_not_called()
@@ -462,7 +485,9 @@ def test_primary_monitoring_stops_and_resumes(qapp, isolated_storage):
     watcher.start()
     backend._on_selection_changed()
     QTest.qWait(30)
-    assert storage.get_item_by_content("Selection made while paused") is not None
+    assert (
+        storage.get_item_by_content("Selection made while paused") is not None
+    )
     watcher.stop()
 
 
@@ -492,7 +517,10 @@ def test_primary_sync_preserves_next_external_copy(qapp, poll_before_copy):
     standard.setText("Next external Ctrl+C")
     backend._check_clipboard()
     backend._check_clipboard()
-    assert [e.content for e in events] == ["Mouse selection", "Next external Ctrl+C"]
+    assert [e.content for e in events] == [
+        "Mouse selection",
+        "Next external Ctrl+C",
+    ]
     backend.stop()
 
 
@@ -503,9 +531,13 @@ def test_consolidation_preserves_preexisting_clip(qapp, isolated_storage):
     removed = []
     watcher.primary_fragment_replaced.connect(removed.append)
     for text in ("Previously saved", "Previously saved and extended"):
-        watcher._on_clipboard_event(ClipboardEvent(
-            content_type="text", content=text, source_app="primary_selection",
-        ))
+        watcher._on_clipboard_event(
+            ClipboardEvent(
+                content_type="text",
+                content=text,
+                source_app="primary_selection",
+            )
+        )
     assert storage.get_item_by_id(item_id) is not None
     assert removed == []
     assert len(storage.get_all_items()) == 2
@@ -515,29 +547,55 @@ def test_consolidation_keeps_newly_pinned_card_visible(qapp, isolated_storage):
     watcher = ClipboardWatcher(backend=MagicMock())
     removed = []
     watcher.primary_fragment_replaced.connect(removed.append)
-    watcher._on_clipboard_event(ClipboardEvent(
-        content_type="text", content="Pin this fragment", source_app="primary_selection",
-    ))
+    watcher._on_clipboard_event(
+        ClipboardEvent(
+            content_type="text",
+            content="Pin this fragment",
+            source_app="primary_selection",
+        )
+    )
     item_id = storage.get_item_by_content("Pin this fragment")["id"]
     storage.toggle_pin(item_id)
-    watcher._on_clipboard_event(ClipboardEvent(
-        content_type="text", content="Pin this fragment extended", source_app="primary_selection",
-    ))
+    watcher._on_clipboard_event(
+        ClipboardEvent(
+            content_type="text",
+            content="Pin this fragment extended",
+            source_app="primary_selection",
+        )
+    )
     assert storage.get_item_by_id(item_id)["is_pinned"]
     assert removed == []
 
 
-def test_consolidation_saves_replacement_before_deleting(qapp, isolated_storage, monkeypatch):
+def test_consolidation_saves_replacement_before_deleting(
+    qapp, isolated_storage, monkeypatch
+):
     watcher = ClipboardWatcher(backend=MagicMock())
-    watcher._on_clipboard_event(ClipboardEvent(
-        content_type="text", content="Keep on failure", source_app="primary_selection",
-    ))
+    watcher._on_clipboard_event(
+        ClipboardEvent(
+            content_type="text",
+            content="Keep on failure",
+            source_app="primary_selection",
+        )
+    )
     removed = []
     watcher.primary_fragment_replaced.connect(removed.append)
-    monkeypatch.setattr(storage, "add_item", MagicMock(side_effect=RuntimeError("Write failed")))
-    with pytest.raises(RuntimeError, match="Write failed"):
-        watcher._on_clipboard_event(ClipboardEvent(
-            content_type="text", content="Keep on failure extended", source_app="primary_selection",
-        ))
+    monkeypatch.setattr(
+        storage,
+        "add_item",
+        MagicMock(side_effect=RuntimeError("Write failed")),
+    )
+    from core.clipboard import CaptureResult
+
+    assert (
+        watcher._on_clipboard_event(
+            ClipboardEvent(
+                content_type="text",
+                content="Keep on failure extended",
+                source_app="primary_selection",
+            )
+        )
+        == CaptureResult.RETRY
+    )
     assert storage.get_item_by_content("Keep on failure") is not None
     assert removed == []

@@ -11,10 +11,12 @@ CURRENT_SCHEMA_VERSION = 1
 
 
 def _looks_like_legacy_database(conn: sqlite3.Connection) -> bool:
-    """Check if the database has tables from earlier DotGhostBoard v1.x before init_db runs."""
+    """Check if the database has tables from earlier DotGhostBoard v1.x before
+    init_db runs."""
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='clipboard_items';"
+        "SELECT name FROM sqlite_master WHERE type='table' AND "
+        "name='clipboard_items';"
     )
     return cursor.fetchone() is not None
 
@@ -37,19 +39,27 @@ def _ensure_base_schema(conn: sqlite3.Connection) -> None:
 
     # Migration: add sort_order to existing databases
     try:
-        conn.execute("ALTER TABLE clipboard_items ADD COLUMN sort_order INTEGER DEFAULT 0")
+        conn.execute(
+            "ALTER TABLE clipboard_items ADD COLUMN sort_order INTEGER "
+            "DEFAULT 0"
+        )
     except Exception:
         pass  # column already exists
 
     # Migration: add tags column for v1.3.0
     try:
-        conn.execute("ALTER TABLE clipboard_items ADD COLUMN tags TEXT DEFAULT ''")
+        conn.execute(
+            "ALTER TABLE clipboard_items ADD COLUMN tags TEXT DEFAULT ''"
+        )
     except Exception:
         pass  # column already exists
 
     # Migration: add copy_count for v1.5.x
     try:
-        conn.execute("ALTER TABLE clipboard_items ADD COLUMN copy_count INTEGER DEFAULT 0")
+        conn.execute(
+            "ALTER TABLE clipboard_items ADD COLUMN copy_count INTEGER "
+            "DEFAULT 0"
+        )
     except Exception:
         pass  # column already exists
 
@@ -65,14 +75,18 @@ def _ensure_base_schema(conn: sqlite3.Connection) -> None:
 
     # Migration: add collection_id to existing databases
     try:
-        conn.execute("ALTER TABLE clipboard_items ADD COLUMN collection_id INTEGER DEFAULT NULL REFERENCES collections(id)")
+        conn.execute(
+            "ALTER TABLE clipboard_items ADD COLUMN collection_id INTEGER "
+            "DEFAULT NULL REFERENCES collections(id)"
+        )
     except Exception:
         pass  # column already exists
 
     # Migration: add is_secret for Eclipse v1.4.0
     try:
         conn.execute(
-            "ALTER TABLE clipboard_items ADD COLUMN is_secret INTEGER DEFAULT 0"
+            "ALTER TABLE clipboard_items ADD COLUMN is_secret INTEGER "
+            "DEFAULT 0"
         )
     except Exception:
         pass  # column already exists
@@ -88,13 +102,46 @@ def _ensure_base_schema(conn: sqlite3.Connection) -> None:
         )
     """)
 
+    # Performance indexes for clipboard lookup, ordering, stats, and purge.
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_content "
+        "ON clipboard_items(content)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_order "
+        "ON clipboard_items(is_pinned DESC, sort_order ASC, "
+        "updated_at DESC, id DESC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_type_updated "
+        "ON clipboard_items(type, updated_at DESC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_purge "
+        "ON clipboard_items(is_pinned, is_secret, updated_at ASC)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_created "
+        "ON clipboard_items(created_at)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_clips_collection "
+        "ON clipboard_items(collection_id)"
+    )
+
 
 def _adopt_legacy_schema(conn: sqlite3.Connection) -> None:
     """Stamp a legacy v1.x database to CURRENT_SCHEMA_VERSION."""
-    print("[Migration] Legacy v1.x database detected. Adopting current schema...")
+    print(
+        "[Migration] Legacy v1.x database detected. Adopting current schema..."
+    )
     try:
         conn.execute(f"PRAGMA user_version = {CURRENT_SCHEMA_VERSION};")
-        print(f"[Migration] Successfully migrated legacy database to schema v{CURRENT_SCHEMA_VERSION}.")
+        print(
+            "[Migration] Successfully migrated legacy database to schema v"
+            f"{CURRENT_SCHEMA_VERSION}"
+            "."
+        )
     except Exception as exc:
         print(f"[Migration] FATAL ERROR during legacy adoption: {exc}")
         raise
@@ -107,7 +154,8 @@ def _initialize_fresh_schema(conn: sqlite3.Connection) -> None:
 
 def init_db(db_path: str | None = None) -> None:
     """
-    Create tables if they don't exist, run migrations, and adopt legacy databases.
+    Create tables if they don't exist, run migrations, and adopt legacy
+    databases.
     Idempotent and safe across fresh and legacy instances.
     """
     with _db(db_path) as conn:
@@ -118,12 +166,15 @@ def init_db(db_path: str | None = None) -> None:
 
         if current_version > CURRENT_SCHEMA_VERSION:
             raise RuntimeError(
-                "Database schema is newer than this DotGhostBoard build "
-                f"(database={current_version}, supported={CURRENT_SCHEMA_VERSION})."
+                "Database schema is newer than this DotGhostBoard build"
+                f" (database={current_version},"
+                f" supported={CURRENT_SCHEMA_VERSION})."
             )
 
         # Critical: detect legacy BEFORE creating tables!
-        was_legacy = (current_version == 0) and _looks_like_legacy_database(conn)
+        was_legacy = (current_version == 0) and _looks_like_legacy_database(
+            conn
+        )
 
         _ensure_base_schema(conn)
 

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class SecretMatch:
     """Detailed metadata for a detected secret candidate."""
+
     secret_type: str
     confidence: float
     preview: str
@@ -56,20 +57,28 @@ class SecretDetector:
     MAC_ADDR_PATTERN = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$")
 
     ASSIGNMENT_PATTERN = re.compile(
-        r"(?i)(?<![A-Za-z0-9])(?:password|passwd|master_pass|secret_pass|user_pass|admin_pass)\s*[:=]\s*[\x27\"]?([^\r\n\x27\"]{4,128})[\x27\"]?"
+        "(?i)(?<![A-Za-z0-9])(?:password|passwd|master_pass|secret_pass|us"
+        'er_pass|admin_pass)\\s*[:=]\\s*[\\x27\\"]?([^\\r\\n\\x27\\"]{4,12'
+        '8})[\\x27\\"]?'
     )
     UUID_PATTERN = re.compile(
-        r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9"
+        "a-fA-F]{12}$"
     )
     HEX_HASH_PATTERN = re.compile(r"^[0-9a-fA-F]{32,64}$")
-    EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+    EMAIL_PATTERN = re.compile(
+        r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
+    )
     FILE_LINE_PATTERN = re.compile(r"\b\w+\.\w+:\d+")
 
     PATTERNS: list[tuple[str, re.Pattern, float]] = [
         # Private Keys
         (
             "ssh_or_pem_private_key",
-            re.compile(r"-----BEGIN\s+(?:[A-Z0-9_-]+\s+)?PRIVATE KEY-----", re.MULTILINE),
+            re.compile(
+                r"-----BEGIN\s+(?:[A-Z0-9_-]+\s+)?PRIVATE KEY-----",
+                re.MULTILINE,
+            ),
             1.0,
         ),
         # GitHub Tokens
@@ -86,13 +95,18 @@ class SecretDetector:
         # AWS Access Key ID
         (
             "aws_access_key",
-            re.compile(r"\b(?:AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\b"),
+            re.compile(
+                "\\b(?:AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}\\b"
+            ),
             0.95,
         ),
         # AWS Secret Access Key (assignment heuristic)
         (
             "aws_secret_key",
-            re.compile(r"(?i)\baws_secret_access_key\s*[:=]\s*['\"]?([A-Za-z0-9/+=]{40})['\"]?"),
+            re.compile(
+                "(?i)\\baws_secret_access_key\\s*[:=]\\s*['\\\"]?([A-Za-z0"
+                "-9/+=]{40})['\\\"]?"
+            ),
             0.9,
         ),
         # Slack Tokens
@@ -116,14 +130,20 @@ class SecretDetector:
         # JWT Token
         (
             "jwt_token",
-            re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,}\.[A-Za-z0-9._-]{10,}\b"),
+            re.compile(
+                "\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9._-]{10,}\\.[A-Za-z0"
+                "-9._-]{10,}\\b"
+            ),
             0.85,
         ),
-        # Generic credential assignments (e.g. api_key = "...", auth_token = "...")
+        # Generic credential assignments (e.g. api_key = "...", auth_token =
+        # "...")
         (
             "generic_api_secret",
             re.compile(
-                r"(?i)(?<![A-Za-z0-9])(?:api_key|apikey|secret_key|auth_token|bearer_token|access_token)\s*[:=]\s*['\"]?([A-Za-z0-9_\-\.]{20,})['\"]?"
+                "(?i)(?<![A-Za-z0-9])(?:api_key|apikey|secret_key|auth_tok"
+                "en|bearer_token|access_token)\\s*[:=]\\s*['\\\"]?([A-Za-z"
+                "0-9_\\-\\.]{20,})['\\\"]?"
             ),
             0.8,
         ),
@@ -133,37 +153,52 @@ class SecretDetector:
         return "••••••••••••"
 
     def _validate_assignment_value(self, raw_val: str) -> Optional[str]:
-        """Validate and sanitize candidate assignment value; returns cleaned val if valid, else None."""
+        """Validate and sanitize candidate assignment value; returns cleaned
+        val if valid, else None."""
         if not raw_val:
             return None
         raw_val = raw_val.strip().rstrip(",;")
         if raw_val.startswith(("'", '"')) and raw_val.endswith(("'", '"')):
             raw_val = raw_val[1:-1].strip()
 
-        # Take the first token so sentences ("at least 8 characters") are excluded
+        # Take the first token so sentences ("at least 8 characters") are
+        # excluded
         val = raw_val.split(None, 1)[0] if raw_val else ""
         val_lower = val.lower()
 
-        is_path = (
-            val.startswith(("/", "~/", "./", "../", "file://", "http://", "https://"))
-            or bool(re.match(r"^[a-zA-Z]:[\\/]", val))
-        )
+        is_path = val.startswith(
+            ("/", "~/", "./", "../", "file://", "http://", "https://")
+        ) or bool(re.match(r"^[a-zA-Z]:[\\/]", val))
         is_code_call = bool(self.CODE_CALL_PATTERN.match(val))
         is_placeholder = (
             val.startswith("${")
             or (val.startswith("<") and val.endswith(">"))
             or val.startswith("***")
             or val_lower in (
-                "null", "none", "true", "false", "undefined",
-                "required", "optional", "todo", "fixme",
-                "password", "changeme", "string", "text",
+                "null",
+                "none",
+                "true",
+                "false",
+                "undefined",
+                "required",
+                "optional",
+                "todo",
+                "fixme",
+                "password",
+                "changeme",
+                "string",
+                "text",
             )
         )
 
-        if not is_path and not is_code_call and not is_placeholder and len(val) >= 6:
-            has_digit_or_sym = (
-                any(c.isdigit() for c in val)
-                or any(c in self.STANDALONE_SYMBOLS for c in val)
+        if (
+            not is_path
+            and not is_code_call
+            and not is_placeholder
+            and len(val) >= 6
+        ):
+            has_digit_or_sym = any(c.isdigit() for c in val) or any(
+                c in self.STANDALONE_SYMBOLS for c in val
             )
             if has_digit_or_sym and not (val.isupper() and "_" in val):
                 return val
@@ -174,7 +209,8 @@ class SecretDetector:
         if not s:
             return None
 
-        # 1. Explicit assignment (searches all matches in multiline text, e.g. .env or configs)
+        # 1. Explicit assignment (searches all matches in multiline text, e.g.
+        # .env or configs)
         for m in self.ASSIGNMENT_PATTERN.finditer(s):
             val = self._validate_assignment_value(m.group(1))
             if val:
@@ -193,11 +229,12 @@ class SecretDetector:
             return None
 
         for token in tokens:
-            clean = token.strip(",;:()[]{}\x27\"`")
+            clean = token.strip(',;:()[]{}\x27"`')
             if not (10 <= len(clean) <= 64):
                 continue
 
-            # Exclude tokens containing dot (domain names, IP addresses, package versions)
+            # Exclude tokens containing dot (domain names, IP addresses,
+            # package versions)
             if "." in clean:
                 continue
 
@@ -211,7 +248,17 @@ class SecretDetector:
 
             # Exclude paths, URLs, code expressions
             if (
-                clean.startswith(("http://", "https://", "ftp://", "file://", "/", "./", "../"))
+                clean.startswith(
+                    (
+                        "http://",
+                        "https://",
+                        "ftp://",
+                        "file://",
+                        "/",
+                        "./",
+                        "../",
+                    )
+                )
                 or "/" in clean
                 or "\\" in clean
                 or "(" in clean
@@ -235,7 +282,8 @@ class SecretDetector:
             has_digit = bool(re.search(r"[0-9]", clean))
             has_sym = any(c in self.STANDALONE_SYMBOLS for c in clean)
 
-            # Standalone token MUST have at least one explicit standalone password symbol (!@#$^~)
+            # Standalone token MUST have at least one explicit standalone
+            # password symbol (!@#$^~)
             if not has_sym:
                 continue
 
@@ -254,11 +302,14 @@ class SecretDetector:
         Analyze plaintext string for known secrets.
         Returns SecretMatch if a match is detected, None otherwise.
         """
-        if not text or len(text) > 100_000:
+        if not text:
             return None
+        # Bound scan length to stay sub-millisecond without failing open on
+        # large pasted configs/dumps that contain secrets near the top.
+        scan_text = text[:100_000] if len(text) > 100_000 else text
 
         for secret_type, pattern, confidence in self.PATTERNS:
-            match = pattern.search(text)
+            match = pattern.search(scan_text)
             if match:
                 matched_str = match.group(0)
                 return SecretMatch(
@@ -268,7 +319,7 @@ class SecretDetector:
                 )
 
         # Evaluate password assignments and high-entropy password heuristics
-        pw_match = self._check_password_heuristic(text)
+        pw_match = self._check_password_heuristic(scan_text)
         if pw_match is not None:
             return pw_match
 
@@ -277,7 +328,8 @@ class SecretDetector:
     def is_secret(self, target: ClipboardEvent | str | None) -> bool:
         """
         Check if target (ClipboardEvent or string) contains a secret candidate.
-        Matches the Callable[[ClipboardEvent], bool] signature expected by ClipboardPipeline.
+        Matches the Callable[[ClipboardEvent], bool] signature expected by
+        ClipboardPipeline.
         """
         if target is None:
             return False

@@ -1,7 +1,8 @@
 """
 ui/widgets/password_input.py
 ────────────────────────────
-Reusable unified password input component with built-in visibility toggle (👁️ / 🙈).
+Reusable unified password input component with built-in visibility toggle
+(👁️ / 🙈).
 Shared across all authentication dialogs (LockScreen, VaultUnlockDialog, etc.)
 to guarantee 100% UI and UX consistency across DotGhostBoard.
 
@@ -23,8 +24,10 @@ from PyQt6.QtWidgets import (
 
 class PasswordInputWidget(QWidget):
     """
-    Composite password input widget containing a QLineEdit and an eye toggle button.
-    Exposes familiar QLineEdit methods so it can be used as a drop-in replacement.
+    Composite password input widget containing a QLineEdit and an eye toggle
+    button.
+    Exposes familiar QLineEdit methods so it can be used as a drop-in
+    replacement.
     """
 
     returnPressed = pyqtSignal()

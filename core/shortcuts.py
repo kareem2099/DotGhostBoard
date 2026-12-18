@@ -72,9 +72,7 @@ def _get_launch_command() -> list[str]:
         os.path.join(os.path.dirname(__file__), "..")
     )
     main_script = os.path.join(project_dir, "main.py")
-    venv_python = os.path.join(
-        project_dir, "venv", "bin", "python3"
-    )
+    venv_python = os.path.join(project_dir, "venv", "bin", "python3")
 
     if os.path.isfile(venv_python) and os.path.isfile(main_script):
         return [venv_python, main_script]
@@ -124,10 +122,14 @@ def setup_gnome() -> tuple[bool, str]:
 
     schema = "org.gnome.settings-daemon.plugins.media-keys"
     try:
-        raw = subprocess.check_output(
-            ["gsettings", "get", schema, "custom-keybindings"],
-            stderr=subprocess.DEVNULL,
-        ).decode("utf-8").strip()
+        raw = (
+            subprocess.check_output(
+                ["gsettings", "get", schema, "custom-keybindings"],
+                stderr=subprocess.DEVNULL,
+            )
+            .decode("utf-8")
+            .strip()
+        )
     except Exception as exc:
         return False, f"Failed to read GNOME keybindings: {exc}"
 
@@ -142,10 +144,20 @@ def setup_gnome() -> tuple[bool, str]:
         target_path = None
         for b in bindings:
             try:
-                b_name = subprocess.check_output(
-                    ["gsettings", "get", f"{schema}.custom-keybinding:{b}", "name"],
-                    stderr=subprocess.DEVNULL,
-                ).decode("utf-8").strip().strip("'\"")
+                b_name = (
+                    subprocess.check_output(
+                        [
+                            "gsettings",
+                            "get",
+                            f"{schema}.custom-keybinding:{b}",
+                            "name",
+                        ],
+                        stderr=subprocess.DEVNULL,
+                    )
+                    .decode("utf-8")
+                    .strip()
+                    .strip("'\"")
+                )
                 if b_name == name:
                     target_path = b
                     break
@@ -161,29 +173,50 @@ def setup_gnome() -> tuple[bool, str]:
             next_idx = 0
             while next_idx in indices:
                 next_idx += 1
-            target_path = f"/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom{next_idx}/"
+            target_path = (
+                "/org/gnome/settings-daemon/plugins/media-keys/"
+                "custom-keybindings/custom"
+                f"{next_idx}"
+                "/"
+            )
             bindings.append(target_path)
-            subprocess.check_call([
-                "gsettings", "set",
-                schema,
-                "custom-keybindings", str(bindings)
-            ])
+            subprocess.check_call(
+                [
+                    "gsettings",
+                    "set",
+                    schema,
+                    "custom-keybindings",
+                    str(bindings),
+                ]
+            )
 
-        subprocess.check_call([
-            "gsettings", "set",
-            f"{schema}.custom-keybinding:{target_path}",
-            "name", name
-        ])
-        subprocess.check_call([
-            "gsettings", "set",
-            f"{schema}.custom-keybinding:{target_path}",
-            "command", command
-        ])
-        subprocess.check_call([
-            "gsettings", "set",
-            f"{schema}.custom-keybinding:{target_path}",
-            "binding", binding
-        ])
+        subprocess.check_call(
+            [
+                "gsettings",
+                "set",
+                f"{schema}.custom-keybinding:{target_path}",
+                "name",
+                name,
+            ]
+        )
+        subprocess.check_call(
+            [
+                "gsettings",
+                "set",
+                f"{schema}.custom-keybinding:{target_path}",
+                "command",
+                command,
+            ]
+        )
+        subprocess.check_call(
+            [
+                "gsettings",
+                "set",
+                f"{schema}.custom-keybinding:{target_path}",
+                "binding",
+                binding,
+            ]
+        )
 
     return True, "GNOME shortcuts configured successfully"
 
@@ -198,22 +231,37 @@ def setup_xfce() -> tuple[bool, str]:
         prop = sc["xfce_prop"]
         command = sc["command"]
         # Try updating existing property first
-        res = subprocess.run([
-            "xfconf-query",
-            "--channel", "xfce4-keyboard-shortcuts",
-            "--property", prop,
-            "--set", command
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        res = subprocess.run(
+            [
+                "xfconf-query",
+                "--channel",
+                "xfce4-keyboard-shortcuts",
+                "--property",
+                prop,
+                "--set",
+                command,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         if res.returncode != 0:
             # If property does not exist yet, create it
-            res = subprocess.run([
-                "xfconf-query",
-                "--channel", "xfce4-keyboard-shortcuts",
-                "--property", prop,
-                "--create",
-                "--type", "string",
-                "--set", command
-            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            res = subprocess.run(
+                [
+                    "xfconf-query",
+                    "--channel",
+                    "xfce4-keyboard-shortcuts",
+                    "--property",
+                    prop,
+                    "--create",
+                    "--type",
+                    "string",
+                    "--set",
+                    command,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             if res.returncode != 0:
                 return False, f"Failed to set XFCE property {prop}"
 
@@ -244,10 +292,13 @@ def setup_shortcuts() -> tuple[bool, str]:
                 else (False, f"GNOME configuration failed: {msg}")
             )
 
-        return False, (
-            "Desktop environment is not supported automatically. "
-            "Currently supported: GNOME and XFCE. "
-            "Please configure the shortcuts manually in system keyboard settings."
+        return (
+            False,
+            (
+                "Desktop environment is not supported automatically. Currently"
+                " supported: GNOME and XFCE. Please configure the shortcuts"
+                " manually in system keyboard settings."
+            ),
         )
 
     except (OSError, subprocess.SubprocessError) as exc:

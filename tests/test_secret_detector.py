@@ -52,7 +52,10 @@ def test_detect_slack_token():
 
 def test_detect_jwt():
     detector = SecretDetector()
-    sample = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozG66mXwpg"
+    sample = (
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozG"
+        "66mXwpg"
+    )
     match = detector.analyze(sample)
     assert match is not None
     assert match.secret_type == "jwt_token"
@@ -94,8 +97,12 @@ def test_detect_high_entropy_passwords():
     for sample in samples:
         match = detector.analyze(sample)
         assert match is not None, f"Failed to detect password: {sample}"
-        assert match.secret_type in ("high_entropy_password", "password_assignment")
+        assert match.secret_type in (
+            "high_entropy_password",
+            "password_assignment",
+        )
         assert detector.is_secret(sample) is True
+
 
 def test_detect_google_api_key():
     detector = SecretDetector()
@@ -143,11 +150,14 @@ def test_detect_password_assignments():
     assert detector.is_secret(env_content) is True
 
     # Large .env file (>1000 characters) should still detect assignments
-    large_env = "VAR_X=some_normal_value_123\n" * 60 + "DB_PASSWORD=s3cr3tpass99\n"
+    large_env = (
+        "VAR_X=some_normal_value_123\n" * 60 + "DB_PASSWORD=s3cr3tpass99\n"
+    )
     assert len(large_env) > 1000
     assert detector.is_secret(large_env) is True
 
-    # Multiline config where first password line is a placeholder/rejected but later line is real
+    # Multiline config where first password line is a placeholder/rejected but
+    # later line is real
     mixed_content = """
     password = None
     master_pass = self.pw_input.text()
@@ -202,7 +212,9 @@ def test_extensive_negative_suite_non_secrets():
         "password: at least 8 characters",
     ]
     for sample in negative_samples:
-        assert detector.analyze(sample) is None, f"False positive on negative sample: {sample}"
+        assert (
+            detector.analyze(sample) is None
+        ), f"False positive on negative sample: {sample}"
         assert detector.is_secret(sample) is False
 
     # Multiline code file containing one 'password = None' line
@@ -220,17 +232,23 @@ def test_pipeline_integration_routes_secret_candidate():
     pipeline = ClipboardPipeline(secret_detector=detector.is_secret)
 
     # 1. Normal event -> SAVE_NORMAL
-    normal_event = ClipboardEvent(content_type="text", content="Just some notes")
+    normal_event = ClipboardEvent(
+        content_type="text", content="Just some notes"
+    )
     decision = pipeline.process(normal_event)
     assert decision.action == Action.SAVE_NORMAL
 
     # 2. Secret candidate event -> SECRET_CANDIDATE
-    secret_event = ClipboardEvent(content_type="text", content="ghp_1234567890abcdefghijklmnopqrstuvwxyz")
+    secret_event = ClipboardEvent(
+        content_type="text", content="ghp_1234567890abcdefghijklmnopqrstuvwxyz"
+    )
     secret_decision = pipeline.process(secret_event)
     assert secret_decision.action == Action.SECRET_CANDIDATE
     assert secret_decision.payload == secret_event
 
     # 3. Password candidate event -> SECRET_CANDIDATE
-    pw_event = ClipboardEvent(content_type="text", content="TestMasterPass123!")
+    pw_event = ClipboardEvent(
+        content_type="text", content="TestMasterPass123!"
+    )
     pw_decision = pipeline.process(pw_event)
     assert pw_decision.action == Action.SECRET_CANDIDATE

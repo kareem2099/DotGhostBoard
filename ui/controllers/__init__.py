@@ -19,4 +19,3 @@ __all__ = [
     "UpdateController",
     "wire_dashboard_controllers",
 ]
-

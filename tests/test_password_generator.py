@@ -1,7 +1,8 @@
 """
 tests/test_password_generator.py
 ─────────────────────────────────
-Unit tests for password and token generation in ui/vault/secret_dialog.py (v2.1.0 Leviathan).
+Unit tests for password and token generation in ui/vault/secret_dialog.py
+(v2.1.0 Leviathan).
 """
 
 import string
@@ -30,14 +31,18 @@ def test_generate_password_custom_length():
 
 
 def test_generate_password_digits_only():
-    pwd = _generate_password(length=12, upper=False, lower=False, digits=True, symbols=False)
+    pwd = _generate_password(
+        length=12, upper=False, lower=False, digits=True, symbols=False
+    )
     assert len(pwd) == 12
     assert all(c in string.digits for c in pwd)
 
 
 def test_generate_password_fallback_when_all_false():
     # When everything is disabled, falls back safely to letters + digits
-    pwd = _generate_password(length=16, upper=False, lower=False, digits=False, symbols=False)
+    pwd = _generate_password(
+        length=16, upper=False, lower=False, digits=False, symbols=False
+    )
     assert len(pwd) == 16
     assert all(c in string.ascii_letters + string.digits for c in pwd)
 

@@ -16,21 +16,19 @@ class StatsHeaderCard(QFrame):
     State summary widget displayed at top of history feed.
     Displays today's total captures, top copied clip, and total pinned count.
     """
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("StatsHeaderCard")
-        self.setStyleSheet("""
-            QFrame#StatsHeaderCard {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #161622, stop:1 #12121c);
-                border: 1px solid #28283a;
-                border-radius: 10px;
-                padding: 4px 10px;
-            }
-            QLabel {
-                font-size: 11px;
-                font-family: monospace;
-            }
-        """)
+        self.setStyleSheet(
+            "\n            QFrame#StatsHeaderCard {\n                "
+            "background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 "
+            "#161622, stop:1 #12121c);\n                border: 1px solid "
+            "#28283a;\n                border-radius: 10px;\n                "
+            "padding: 4px 10px;\n            }\n            QLabel {\n        "
+            "        font-size: 11px;\n                font-family: "
+            "monospace;\n            }\n        "
+        )
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(10, 6, 10, 6)
@@ -44,9 +42,11 @@ class StatsHeaderCard(QFrame):
         self.lbl_today.setStyleSheet("color: #60a5fa; font-weight: 600;")
         self.lbl_today.setToolTip("Items captured today")
 
-        self.lbl_copies = QLabel("⚡ Copies: 0")
+        self.lbl_copies = QLabel("⚡ All Copies: 0")
         self.lbl_copies.setStyleSheet("color: #34d399; font-weight: 600;")
-        self.lbl_copies.setToolTip("Total lifetime copy count across all items")
+        self.lbl_copies.setToolTip(
+            "Total lifetime copy count across all items in history"
+        )
 
         self.lbl_pinned = QLabel("📍 Pinned: 0")
         self.lbl_pinned.setStyleSheet("color: #c084fc; font-weight: 600;")
@@ -93,8 +93,11 @@ class StatsHeaderCard(QFrame):
         total_today = stats.get("total_today", 0)
         total_copies = stats.get("total_copies", 0)
         total_pinned = stats.get("total_pinned", stats.get("pinned", 0))
-        # Prioritize all-time top so the most copied clip is displayed, fallback to today's top
-        top_preview = stats.get("all_time_top_preview") or stats.get("top_copied_preview", "")
+        # Prioritize all-time top so the most copied clip is displayed,
+        # fallback to today's top
+        top_preview = stats.get("all_time_top_preview") or stats.get(
+            "top_copied_preview", ""
+        )
         top_count = (
             stats.get("all_time_top_count")
             if stats.get("all_time_top_count") is not None
@@ -105,13 +108,17 @@ class StatsHeaderCard(QFrame):
 
         self.lbl_total.setText(f"📦 Total: {total}")
         self.lbl_today.setText(f"📋 Today: {total_today}")
-        self.lbl_copies.setText(f"⚡ Copies: {total_copies}")
+        self.lbl_copies.setText(f"⚡ All Copies: {total_copies}")
         self.lbl_pinned.setText(f"📍 Pinned: {total_pinned}")
         if top_preview and top_count > 0:
             self.lbl_top.setText(f"🔥 Top: {top_preview} (×{top_count})")
-            tooltip_parts = [f"All-time most copied: {top_preview} (×{top_count})"]
+            tooltip_parts = [
+                f"All-time most copied: {top_preview} (×{top_count})"
+            ]
             if today_top_preview and today_top_count > 0:
-                tooltip_parts.append(f"Today's top: {today_top_preview} (×{today_top_count})")
+                tooltip_parts.append(
+                    f"Today's top: {today_top_preview} (×{today_top_count})"
+                )
             self.lbl_top.setToolTip("\n".join(tooltip_parts))
         else:
             self.lbl_top.setText("🔥 Top: None")

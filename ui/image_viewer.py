@@ -10,11 +10,16 @@ Keyboard: Escape to close, Ctrl+C to copy image.
 import os
 
 from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QScrollArea,
-    QSizePolicy, QApplication
+    QDialog,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QApplication,
 )
-from PyQt6.QtGui import QPixmap, QImage, QKeyEvent, QIcon
+from PyQt6.QtGui import QPixmap, QImage, QKeyEvent
 from PyQt6.QtCore import Qt
 
 
@@ -76,9 +81,9 @@ class ImageViewer(QDialog):
         self._copy_btn.setObjectName("CopyImageBtn")
         self._copy_btn.setToolTip("Copy full image to clipboard (Ctrl+C)")
         self._copy_btn.setStyleSheet(
-            "QPushButton { background:#00ff4122; color:#00ff41; border:1px solid #00ff41;"
-            " border-radius:5px; padding:6px 16px; }"
-            "QPushButton:hover { background:#00ff4144; }"
+            "QPushButton { background:#00ff4122; color:#00ff41; "
+            "border:1px solid #00ff41; border-radius:5px; padding:6px "
+            "16px; }QPushButton:hover { background:#00ff4144; }"
         )
         self._copy_btn.clicked.connect(self._copy_image)
 
@@ -116,7 +121,8 @@ class ImageViewer(QDialog):
         max_w = self._scroll.viewport().width() or 800
         max_h = self._scroll.viewport().height() or 600
         scaled = self._pixmap.scaled(
-            max_w, max_h,
+            max_w,
+            max_h,
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
@@ -143,15 +149,19 @@ class ImageViewer(QDialog):
             QApplication.clipboard().setImage(image)
             self._copy_btn.setText("✓  Copied!")
             self._copy_btn.setStyleSheet(
-                "QPushButton { background:#00ff4144; color:#00ff41; border:1px solid #00ff41;"
-                " border-radius:5px; padding:6px 16px; }"
+                "QPushButton { background:#00ff4144; color:#00ff41; "
+                "border:1px solid #00ff41; border-radius:5px; padding:6px "
+                "16px; }"
             )
 
     # ──────────────────────────────────────────
     def keyPressEvent(self, event: QKeyEvent):
         if event.key() == Qt.Key.Key_Escape:
             self.reject()
-        elif event.key() == Qt.Key.Key_C and event.modifiers() == Qt.KeyboardModifier.ControlModifier:
+        elif (
+            event.key() == Qt.Key.Key_C
+            and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+        ):
             self._copy_image()
         else:
             super().keyPressEvent(event)

@@ -13,11 +13,19 @@ PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 
-from core.shortcuts import setup_shortcuts, detect_desktop, SHORTCUT_DEFINITIONS
+from core.shortcuts import (  # noqa: E402
+    setup_shortcuts,
+    detect_desktop,
+    SHORTCUT_DEFINITIONS,
+)
 
 
 def main():
-    print(f"⌨  Configuring DotGhostBoard Global Shortcuts (Desktop: {detect_desktop()})...")
+    print(
+        "⌨  Configuring DotGhostBoard Global Shortcuts (Desktop: "
+        f"{detect_desktop()}"
+        ")..."
+    )
     ok, msg = setup_shortcuts()
     if ok:
         print(f"   ✓ {msg}")

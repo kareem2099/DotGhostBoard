@@ -36,7 +36,9 @@ def test_physical_sqlite_byte_erasure(tmp_path, monkeypatch):
         with open(wal_path, "rb") as f:
             bytes_before += f.read()
 
-    assert canary.encode("utf-8") in bytes_before, "Canary must physically exist on disk before deletion"
+    assert (
+        canary.encode("utf-8") in bytes_before
+    ), "Canary must physically exist on disk before deletion"
 
     # Secure deletion
     deleted = clips.delete_item(item_id, secure=True, force=True)
@@ -50,5 +52,6 @@ def test_physical_sqlite_byte_erasure(tmp_path, monkeypatch):
             bytes_after += f.read()
 
     assert canary.encode("utf-8") not in bytes_after, (
-        "Canary plaintext bytes MUST NOT exist anywhere in ghost.db or WAL after secure deletion"
+        "Canary plaintext bytes MUST NOT exist anywhere in ghost.db or "
+        "WAL after secure deletion"
     )

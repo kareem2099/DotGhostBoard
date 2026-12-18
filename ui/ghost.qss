@@ -720,6 +720,12 @@ QPushButton#EclipseBtnDanger:hover {
    The Vault — Phase 7 UI Styles
    ════════════════════════════════════════════ */
 
+QLabel#DevicesEmptyLabel {
+    color: #5e676e;
+    font-size: 11px;
+    background: transparent;
+}
+
 QPushButton#SidebarVaultBtn {
     background: #141b16;
     color: #38d374;
@@ -773,14 +779,29 @@ QLabel#VaultBadge[unlocked="true"] {
     padding: 2px 6px;
 }
 
+QPushButton#VaultMediaBtn {
+    background: #141b17;
+    color: #9ed9b5;
+    border: 1px solid #21372a;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+}
+
+QPushButton#VaultMediaBtn:hover {
+    background: #1a261f;
+    color: #c6f3d8;
+    border-color: #2f553d;
+}
+
 QPushButton#VaultToolBtn {
     background: #181a1c;
-    color: #a4abb0;
+    color: #b4bcc2;
     border: 1px solid #2b3034;
     border-radius: 6px;
-    font-size: 12px;
-    font-weight: bold;
-    padding: 4px 10px;
+    font-size: 13px;
+    padding: 0px;
 }
 
 QPushButton#VaultToolBtn:hover {
@@ -830,7 +851,6 @@ QFrame#SecretCard {
     background-color: #16181a;
     border: 1px solid #25292c;
     border-radius: 8px;
-    padding: 8px;
 }
 
 QFrame#SecretCard:hover {
@@ -871,19 +891,25 @@ QLabel#SecretPayloadRevealed {
     padding: 4px 6px;
 }
 
-QPushButton#SecretCardActionBtn {
+QPushButton#SecretCardActionBtn, QPushButton#SecretCardDeleteBtn {
     background: #1c1f22;
     color: #8c969c;
     border: 1px solid #2b3035;
     border-radius: 4px;
     font-size: 11px;
-    padding: 3px 7px;
+    padding: 3px 6px;
 }
 
 QPushButton#SecretCardActionBtn:hover {
     background: #252a2e;
     color: #ffffff;
     border-color: #3d444a;
+}
+
+QPushButton#SecretCardDeleteBtn:hover {
+    background: #2c1b1b;
+    color: #ff8a8a;
+    border-color: #5e2f2f;
 }
 
 QFrame#VaultEmptyGuideCard {
@@ -1546,3 +1572,94 @@ QPushButton#UpdaterDownloadBtn:disabled {
     border: 1px solid #00aa3388;
 }
 
+
+
+/* Media Vault */
+QDialog#MediaGallery {
+    background: #11171a;
+    color: #edf4f0;
+}
+QDialog#MediaGallery QPushButton#MediaImport {
+    background: #a5e2be;
+    color: #102419;
+    border: 1px solid #a5e2be;
+    font-weight: 600;
+    border-radius: 6px;
+    padding: 7px 14px;
+}
+QDialog#MediaGallery QPushButton#MediaImport:hover {
+    background: #b9ebd0;
+    color: #102419;
+    border-color: #b9ebd0;
+}
+QListView#MediaGrid {
+    background: #101517;
+    border: 1px solid #34413e;
+    border-radius: 8px;
+    padding: 6px;
+}
+QListView#MediaGrid::item {
+    background: #1c2526;
+    color: #e8efeb;
+    border: 1px solid #303c3a;
+    border-radius: 6px;
+    padding: 6px;
+}
+QListView#MediaGrid::item:selected {
+    background: #254438;
+    border: 1px solid #9ed9b5;
+}
+QDialog#MediaGallery QTabBar::tab {
+    color: #a6b5ae;
+    padding: 7px 12px;
+}
+QDialog#MediaGallery QTabBar::tab:selected {
+    color: #b2edc9;
+    border-bottom: 2px solid #8ed4a8;
+}
+
+QDialog#MediaGallery QLabel, QDialog#MediaGallery QTabBar,
+QDialog#MediaGallery QToolButton {
+    background: transparent;
+}
+QDialog#MediaGallery QPushButton {
+    background: #1b2224;
+    color: #d6e0dc;
+    border: 1px solid #2d383a;
+    border-radius: 5px;
+    padding: 5px 11px;
+}
+QDialog#MediaGallery QPushButton:hover {
+    background: #242d30;
+    color: #f0f6f3;
+    border-color: #3f4f51;
+}
+QDialog#MediaGallery QPushButton:disabled {
+    background: #151a1c;
+    color: #596366;
+    border-color: #232a2c;
+}
+QDialog#MediaGallery QPushButton#MediaDangerBtn {
+    background: #241919;
+    color: #e27676;
+    border: 1px solid #4a2828;
+}
+QDialog#MediaGallery QPushButton#MediaDangerBtn:hover {
+    background: #2e1d1d;
+    border-color: #6a3434;
+    color: #ff8a8a;
+}
+QDialog#MediaGallery QPushButton#MediaDangerBtn:disabled {
+    background: #171a1c;
+    color: #5b6266;
+    border-color: #252a2d;
+}
+QDialog#MediaGallery QProgressBar#MediaDeleteProgress {
+    background: #182022;
+    border: none;
+    border-radius: 3px;
+}
+QDialog#MediaGallery QProgressBar#MediaDeleteProgress::chunk {
+    background: #e27676;
+    border-radius: 3px;
+}

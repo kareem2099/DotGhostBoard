@@ -48,7 +48,11 @@ class VaultBackupDialog(QDialog):
         self._passphrase: Optional[str] = None
 
         is_export = mode == "export"
-        title_text = "Export Encrypted Backup (.vault)" if is_export else "Import Encrypted Backup (.vault)"
+        title_text = (
+            "Export Encrypted Backup (.vault)"
+            if is_export
+            else "Import Encrypted Backup (.vault)"
+        )
         self.setWindowTitle(title_text)
         self.setObjectName("VaultBackupDialog")
         self.setWindowFlags(
@@ -72,7 +76,9 @@ class VaultBackupDialog(QDialog):
 
         # ── Header ──
         header_title = QLabel(
-            "🛡️  Export Encrypted Vault Backup" if is_export else "📥  Decrypt Vault Backup"
+            "🛡️  Export Encrypted Vault Backup"
+            if is_export
+            else "📥  Decrypt Vault Backup"
         )
         header_title.setObjectName("SecretDialogTitle")
         header_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -81,7 +87,10 @@ class VaultBackupDialog(QDialog):
         header_sub = QLabel(
             "Your secrets are encrypted into an independent .vault package."
             if is_export
-            else f"Decrypt and restore secrets from: {os.path.basename(self._file_path or '')}"
+            else (
+                "Decrypt and restore secrets from: "
+                f"{os.path.basename(self._file_path or '')}"
+            )
         )
         header_sub.setObjectName("VaultUnlockSubtitle")
         header_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -110,16 +119,58 @@ class VaultBackupDialog(QDialog):
 
         if is_export:
             bullets = [
-                ("• All secrets, passwords, history, and expiry are encrypted.", "normal"),
-                ("• Argon2id derives the key with 64 MiB memory and 3 passes.", "normal"),
-                ("• The backup file is encrypted; choose a strong passphrase.", "normal"),
-                ("⚠️ Remember this passphrase — without it, the backup cannot be opened!", "warn"),
+                (
+                    (
+                        "• All secrets, passwords, history, and expiry are "
+                        "encrypted."
+                    ),
+                    "normal",
+                ),
+                (
+                    (
+                        "• Argon2id derives the key with 64 MiB memory and 3 "
+                        "passes."
+                    ),
+                    "normal",
+                ),
+                (
+                    (
+                        "• The backup file is encrypted; choose a strong "
+                        "passphrase."
+                    ),
+                    "normal",
+                ),
+                (
+                    (
+                        "⚠️ Remember this passphrase — without it, the backup "
+                        "cannot be opened!"
+                    ),
+                    "warn",
+                ),
             ]
         else:
             bullets = [
-                ("• Enter the exact passphrase chosen when creating this backup.", "normal"),
-                ("• The file's integrity and GCM authentication tag will be verified.", "normal"),
-                ("• Duplicates already in your Vault will be automatically preserved.", "normal"),
+                (
+                    (
+                        "• Enter the exact passphrase chosen when creating"
+                        " this backup."
+                    ),
+                    "normal",
+                ),
+                (
+                    (
+                        "• The file's integrity and GCM authentication tag"
+                        " will be verified."
+                    ),
+                    "normal",
+                ),
+                (
+                    (
+                        "• Duplicates already in your Vault will be"
+                        " automatically preserved."
+                    ),
+                    "normal",
+                ),
             ]
 
         for text, kind in bullets:
@@ -134,7 +185,13 @@ class VaultBackupDialog(QDialog):
         layout.addWidget(info_frame)
 
         # ── Password Inputs ──
-        pw_label = QLabel("Backup Passphrase:" if not is_export else f"Create Backup Passphrase (min {MIN_PASSPHRASE_LEN} chars):")
+        pw_label = QLabel(
+            "Backup Passphrase:"
+            if not is_export
+            else (
+                f"Create Backup Passphrase (min {MIN_PASSPHRASE_LEN} chars):"
+            )
+        )
         pw_label.setObjectName("VaultBackupLabel")
         layout.addWidget(pw_label)
 
@@ -181,7 +238,11 @@ class VaultBackupDialog(QDialog):
         cancel_btn.clicked.connect(self.reject)
         btn_layout.addWidget(cancel_btn)
 
-        submit_text = "🔒 Export Encrypted Backup" if is_export else "🔓 Decrypt & Import"
+        submit_text = (
+            "🔒 Export Encrypted Backup"
+            if is_export
+            else "🔓 Decrypt & Import"
+        )
         self._submit_btn = QPushButton(submit_text)
         self._submit_btn.setObjectName("VaultBackupSubmitBtn")
         self._submit_btn.setFixedHeight(34)
@@ -191,7 +252,11 @@ class VaultBackupDialog(QDialog):
         layout.addLayout(btn_layout)
 
     def _on_toggle_show_pw(self, checked: bool) -> None:
-        echo = QLineEdit.EchoMode.Normal if checked else QLineEdit.EchoMode.Password
+        echo = (
+            QLineEdit.EchoMode.Normal
+            if checked
+            else QLineEdit.EchoMode.Password
+        )
         self._pw_input.setEchoMode(echo)
         if self._confirm_input:
             self._confirm_input.setEchoMode(echo)
@@ -204,13 +269,19 @@ class VaultBackupDialog(QDialog):
 
         if self._mode == "export":
             if len(pw) < MIN_PASSPHRASE_LEN or not pw.strip():
-                self._error_lbl.setText(f"Passphrase must be at least {MIN_PASSPHRASE_LEN} characters.")
+                self._error_lbl.setText(
+                    "Passphrase must be at least "
+                    f"{MIN_PASSPHRASE_LEN}"
+                    " characters."
+                )
                 self._pw_input.setFocus()
                 return
 
             confirm = self._confirm_input.text() if self._confirm_input else ""
             if pw != confirm:
-                self._error_lbl.setText("Passphrases do not match. Please re-check.")
+                self._error_lbl.setText(
+                    "Passphrases do not match. Please re-check."
+                )
                 if self._confirm_input:
                     self._confirm_input.setFocus()
                 return
@@ -241,10 +312,12 @@ class VaultBackupDialog(QDialog):
             self._confirm_input.clear()
 
     def _apply_style(self) -> None:
-        """Apply theme from ui/ghost.qss if not already active on the application."""
+        """Apply theme from ui/ghost.qss if not already active on the
+        application."""
         app = QApplication.instance()
         if not self.styleSheet() and not (app and app.styleSheet()):
             from core.paths import resource_path
+
             qss_file = resource_path("ui", "ghost.qss")
             if os.path.exists(qss_file):
                 try:

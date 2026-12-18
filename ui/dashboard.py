@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import os
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QEvent, Qt, QTimer
 from PyQt6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLineEdit, QMainWindow,
@@ -62,11 +62,15 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         self.setWindowIcon(self._make_tray_icon())
 
         self._settings: dict = load_settings()
+        self._app_filter = AppFilter(
+            mode=self._settings.get("app_filter_mode", "blacklist"),
+            app_list=self._settings.get("app_filter_list", []),
+        )
         self.collection_service = CollectionService()
         self.security_service = security_service or SecurityService()
         if active_key is not None:
             # Authenticate before creating UI or starting background services.
-            # Startup can report an unreadable Vault without leaving workers running.
+            # Report unreadable Vault keys without leaving workers running.
             self.security_service.set_session_key(active_key)
         self.history_service = HistoryService()
         self.sync_service = SyncService(
@@ -89,7 +93,6 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
 
         self._startup_locked: bool = startup_locked
         self._is_monitoring_paused: bool = False
-
         self.update_controller = UpdateController(
             parent_window=self, parent=self
         )
@@ -97,53 +100,48 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
 
         self._load_stylesheet()
         self._build_ui()
-        self.security_controller.vault_unlock_callback = self._unlock_independent_vault
+        self.security_controller.vault_unlock_callback = (
+            self._unlock_independent_vault
+        )
         self.capture_controller = CaptureController(self)
         self._setup_tray()
         self._start_watcher()
         attach_send_to_vault(self)
         self.capture_controller.refresh()
         self._load_history()
+        self._enforce_history_limit()
         self._refresh_sidebar()
         self._clean_captures()
         self._start_api_server()
         self._start_discovery()
         self._init_sync_engine()
-
         QApplication.instance().setProperty("main_dashboard", self)
-
         if self._settings.get("auto_update_check", True):
             self.check_for_updates()
-        if active_key is not None or self.security_service.active_key is not None:
+        if (active_key is not None
+                or self.security_service.active_key is not None):
             if not self._unlock_independent_vault():
                 self.security_controller.lock()
             else:
-                self.security_controller.lock_state_changed.emit(self.security_controller.is_locked)
+                self.security_controller.lock_state_changed.emit(
+                    self.security_controller.is_locked
+                )
         elif startup_locked:
             self.security_controller.lock()
-
-        self._app_filter = AppFilter(
-            mode=self._settings.get("app_filter_mode", "blacklist"),
-            app_list=self._settings.get("app_filter_list", []),
-        )
         if self._settings.get("stealth_mode", False):
             self._set_stealth(True)
-
         self.spotlight_dialog = SpotlightSearchDialog(self)
         self.spotlight_dialog.sig_item_selected.connect(
             self._on_spotlight_item_selected
         )
-
         self.find_shortcut = QShortcut(QKeySequence("Ctrl+F"), self)
-        self.find_shortcut.activated.connect(self.search_box.setFocus)
+        self.find_shortcut.activated.connect(self._focus_search)
 
         self._rel_time_timer = QTimer(self)
         self._rel_time_timer.timeout.connect(self._update_relative_times)
         self._rel_time_timer.start(REL_TIME_INTERVAL_MS)
+        QApplication.instance().installEventFilter(self)
 
-    # ══════════════════════════════════════════
-    # Build UI & Wire Controllers
-    # ══════════════════════════════════════════
     def _build_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
@@ -236,8 +234,10 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
     def _is_locked(self) -> bool:
         if hasattr(self, "security_controller"):
             vault = self.security_service.vault
-            return (self._startup_locked or self.security_controller.is_locked
-                    or (vault.independent_password and not vault.recognition_ready))
+            return (
+                self._startup_locked or self.security_controller.is_locked
+                or (vault.independent_password and not vault.recognition_ready)
+            )
         return bool(
             self._startup_locked
             or (has_master_password() and self._active_key is None)
@@ -245,7 +245,8 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
 
     def _unlock_independent_vault(self):
         vault = self.security_service.vault
-        return not vault.independent_password or vault.is_unlocked or self.vault_panel._prompt_unlock()
+        return (not vault.independent_password or vault.is_unlocked
+                or self.vault_panel._prompt_unlock())
 
     def set_active_key(self, key: bytes | None) -> None:
         self._active_key = key
@@ -262,8 +263,7 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
     def _on_lock_state_changed(self, is_locked: bool):
         vc = getattr(self, "vault_controller", None)
         if is_locked:
-            # The service may already have scrubbed the DEK; the controller must
-            # still stop its timers, clear copied secrets and refresh the panel.
+            # Even with the DEK scrubbed, stop timers and clear copied secrets.
             if vc:
                 vc.lock()
             self.history_controller.on_session_locked()
@@ -287,9 +287,6 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         self._reset_auto_lock()
         self._update_tray_menu_and_tooltip()
 
-    # ══════════════════════════════════════════
-    # Stylesheet, Watcher & System Tray
-    # ══════════════════════════════════════════
     def _load_stylesheet(self):
         if os.path.exists(QSS_PATH):
             with open(QSS_PATH, "r", encoding="utf-8") as f:
@@ -299,7 +296,7 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         tm = self.tray_manager = DashboardTrayManager(parent=self)
         tm.configure_notifications(self._settings)
         tm.toggle_visibility_requested.connect(self.toggle_visibility)
-        tm.show_requested.connect(self.show_and_raise)  # notification click → always show
+        tm.show_requested.connect(self.show_and_raise)
         tm.pause_monitoring_requested.connect(self._pause_monitoring)
         tm.resume_monitoring_requested.connect(self._resume_monitoring)
         tm.open_settings_requested.connect(self._open_settings)
@@ -354,7 +351,11 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         dlg = SettingsDialog(self)
         prepare_dialog_for_current_workspace(dlg)
         if dlg.exec():
+            prev_ch = self._settings.get("update_channel", "stable")
             self._settings = load_settings()
+            self.sync_controller.apply_settings(
+                self._settings, is_locked=self._is_locked()
+            )
             if getattr(self, "tray_manager", None):
                 self.tray_manager.configure_notifications(self._settings)
             self._enforce_history_limit()
@@ -366,29 +367,24 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
             self._set_stealth(self._settings.get("stealth_mode", False))
             self.lock_btn.setVisible(has_master_password())
             self._reset_auto_lock()
-            if hasattr(self, "watcher"):
-                self.watcher.set_monitor_primary(
-                    self._settings.get("monitor_primary_selection", False)
-                )
-                self.watcher.set_sync_primary_to_clipboard(
-                    self._settings.get("sync_primary_to_clipboard", True)
-                )
-                self.watcher.set_capture_sound_enabled(
-                    self._settings.get("capture_sound_enabled", False)
-                )
+            self._apply_watcher_settings()
+            self._on_update_channel_changed(prev_ch)
             self.statusBar().showMessage("Settings saved ✓")
 
     def _start_watcher(self):
         w = self.watcher = ClipboardWatcher()
-        w.set_monitor_primary(self._settings.get("monitor_primary_selection", False))
-        w.set_sync_primary_to_clipboard(self._settings.get("sync_primary_to_clipboard", True))
-        w.set_capture_sound_enabled(self._settings.get("capture_sound_enabled", False))
+        w.set_monitor_primary(
+            self._settings.get("monitor_primary_selection", False)
+        )
+        w.set_sync_primary_to_clipboard(
+            self._settings.get("sync_primary_to_clipboard", True)
+        )
+        w.set_capture_sound_enabled(
+            self._settings.get("capture_sound_enabled", False)
+        )
         self.capture_controller.attach(w)
-        # Start only after attach_send_to_vault has installed the protection checks.
+        # Start after attach_send_to_vault installs the protection checks.
 
-    # ══════════════════════════════════════════
-    # Spotlight, Navigation & Shutdown
-    # ══════════════════════════════════════════
     def show_spotlight(self):
         if self._is_locked() and not self._show_lock_screen(
             show_dashboard=False
@@ -418,13 +414,22 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         self._reset_auto_lock()
         super().mousePressEvent(event)
 
+    def eventFilter(self, obj, event):
+        if (event.type() in (QEvent.Type.MouseButtonPress,
+                             QEvent.Type.KeyPress, QEvent.Type.Wheel)
+                and isinstance(obj, QWidget)
+                and (obj is self or self.isAncestorOf(obj))
+                and not self.property('recoveryBusy')):
+            self._reset_auto_lock()
+        return super().eventFilter(obj, event)
+
     def _lock(self) -> None:
         if getattr(self, "security_controller", None):
             self.security_controller.lock()
         else:
             self._active_key = None
         self.hide()
-        # Lock quietly; ask for credentials only when the user opens the app again.
+        # Lock quietly; ask for credentials when the user opens the app.
 
     def _show_lock_screen(self, *, show_dashboard: bool = True) -> bool:
         if hasattr(self, "security_controller"):
@@ -473,11 +478,12 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
             )
             return
 
-        print("[Dashboard] Shutting down...")
+        self.media_capture.shutdown()
+        QApplication.instance().removeEventFilter(self)
         if self._settings.get("clear_on_exit", False):
             self.history_service.delete_unpinned_items()
         if hasattr(self, "watcher") and self.watcher:
-            self.watcher.stop()
+            self.watcher.shutdown()
         if hasattr(self, "sync_controller"):
             self.sync_controller.stop_all(2000)
         if hasattr(self, "update_controller"):

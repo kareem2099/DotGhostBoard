@@ -14,10 +14,11 @@ import tempfile
 # ── Point storage to a temp DB so we never touch ghost.db ──
 _tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _tmp.close()
-os.environ["GHOST_DB_PATH"] = _tmp.name   # storage.py reads this if set
+os.environ["GHOST_DB_PATH"] = _tmp.name  # storage.py reads this if set
 
 # Now patch DB_PATH before importing storage
-import core.storage as storage
+import core.storage as storage  # noqa: E402
+
 storage.DB_PATH = _tmp.name
 
 
@@ -31,6 +32,7 @@ def fresh_db():
     yield
     # Cleanup after each test
     from core.storage import _db
+
     with _db() as conn:
         conn.execute("DELETE FROM clipboard_items")
 
@@ -42,16 +44,18 @@ class TestInitDb:
     def test_creates_table(self):
         """init_db should create clipboard_items table"""
         from core.storage import _db
+
         with _db() as conn:
             cursor = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='clipboard_items'"
+                "SELECT name FROM sqlite_master WHERE type='table' AND "
+                "name='clipboard_items'"
             )
             assert cursor.fetchone() is not None
 
     def test_idempotent(self):
         """Calling init_db twice should not cause error"""
         storage.init_db()
-        storage.init_db()   # Should not raise an exception
+        storage.init_db()  # Should not raise an exception
 
 
 # ════════════════════════════════════════════
@@ -64,7 +68,9 @@ class TestAddItem:
         assert item_id > 0
 
     def test_add_image_returns_id(self):
-        item_id = storage.add_item("image", "/tmp/test.png", preview="/tmp/test.png")
+        item_id = storage.add_item(
+            "image", "/tmp/test.png", preview="/tmp/test.png"
+        )
         assert item_id > 0
 
     def test_add_video_returns_id(self):
@@ -103,12 +109,12 @@ class TestGetAllItems:
         assert len(items) == 3
 
     def test_pinned_items_come_first(self):
-        id1 = storage.add_item("text", "Normal item")
+        storage.add_item("text", "Normal item")
         id2 = storage.add_item("text", "Pinned item")
         storage.toggle_pin(id2)
 
         items = storage.get_all_items()
-        assert items[0]["id"] == id2   # pinned comes first
+        assert items[0]["id"] == id2  # pinned comes first
 
     def test_respects_limit(self):
         for i in range(10):
@@ -198,8 +204,8 @@ class TestTogglePin:
 
     def test_unpin_pinned_item(self):
         item_id = storage.add_item("text", "Unpin me")
-        storage.toggle_pin(item_id)   # pin
-        result = storage.toggle_pin(item_id)   # unpin
+        storage.toggle_pin(item_id)  # pin
+        result = storage.toggle_pin(item_id)  # unpin
         assert result is False
         item = storage.get_item_by_id(item_id)
         assert item["is_pinned"] == 0
@@ -225,7 +231,7 @@ class TestDeleteItem:
         storage.toggle_pin(item_id)
         result = storage.delete_item(item_id)
         assert result is False
-        assert storage.get_item_by_id(item_id) is not None   # Still exists
+        assert storage.get_item_by_id(item_id) is not None  # Still exists
 
     def test_delete_nonexistent_item(self):
         result = storage.delete_item(99999)
@@ -243,12 +249,12 @@ class TestDeleteUnpinnedItems:
 
         storage.delete_unpinned_items()
 
-        assert storage.get_item_by_id(id1) is not None   # pinned → survived
-        assert storage.get_item_by_id(id2) is None        # unpinned → gone
+        assert storage.get_item_by_id(id1) is not None  # pinned → survived
+        assert storage.get_item_by_id(id2) is None  # unpinned → gone
 
     def test_empty_db_no_error(self):
         """Should work without error even if DB is empty"""
-        storage.delete_unpinned_items()   # no exception
+        storage.delete_unpinned_items()  # no exception
 
 
 # ════════════════════════════════════════════
@@ -261,14 +267,14 @@ class TestGetStats:
 
     def test_counts_correctly(self):
         id1 = storage.add_item("text", "Text 1")
-        id2 = storage.add_item("text", "Text 2")
+        storage.add_item("text", "Text 2")
         storage.add_item("image", "/img.png")
         storage.toggle_pin(id1)
 
         stats = storage.get_stats()
-        assert stats["total"]  == 3
+        assert stats["total"] == 3
         assert stats["pinned"] == 1
-        assert stats["texts"]  == 2
+        assert stats["texts"] == 2
         assert stats["images"] == 1
 
     def test_stats_returns_dict(self):

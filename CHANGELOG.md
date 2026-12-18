@@ -9,6 +9,47 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Media Vault** (`Ctrl+Shift+M`): an encrypted library for copied images and local
+  photos and videos, including HEIC/HEIF, with folders, tags, favorites, zoom and
+  playback, a configurable storage limit (10 GiB by default), moving media out of
+  history after verifying each encrypted copy, and passphrase-encrypted `.dgm` backups.
+- **2FA backup code import** from `.txt` exports, with a review step before saving.
+- **Token expiry reminders** in the tray, 24 hours before a Vault token expires and
+  when it does, plus a **Remind me on my phone** QR code for DotGhostBoard for Android.
+- **Sealed capture inbox**: copies made before the first unlock are sealed with an
+  X25519 public key and replayed through Vault recognition after unlocking.
+- **Shared test vectors** (`scripts/generate_test_vectors.py`, `tests/vectors/`) that
+  keep encryption, `.vault` backups, secret detection, and tags identical on Android.
+- **Android documentation** in `docs/mobile/`: roadmaps and the desktop changes they need.
+
+### Changed
+
+- Master password changes and removal are journaled. An interrupted change is finished
+  or rolled back on the next launch, before authentication or clipboard access.
+- Profile key changes and in-flight encrypted writes are coordinated by a profile lock,
+  so a capture can't be written with a key that is being replaced.
+- New dependencies: `pillow-heif` and `qrcode`. Pillow now requires 11.3 or newer.
+
+### Security
+
+- Token-protected API endpoints (`/api/items`, `/api/stats`) answer only local
+  requests, because the token travels in plain HTTP. Pairing and peer sync are unchanged.
+- API request bodies are limited to 1 MiB, malformed lengths are rejected, and the server
+  handles requests on separate threads with a 10-second timeout.
+- Synced text is no longer shown in the status bar.
+- The sealed capture inbox holds at most 1,000 captures or 512 MiB. Further captures are
+  dropped with a visible message, never saved in plaintext.
+- `node2/settings.json` now contains placeholder credentials.
+
+### Fixed
+
+- The full test suite no longer crashes with a segmentation fault caused by a stale
+  `main_dashboard` reference between tests.
+- A locked-capture test no longer fails on busy machines.
+- Rewriting encrypted history items reads all rows before updating them.
+
 ## [2.1.4] — 2026-10-21
 
 ### Fixed

@@ -18,10 +18,12 @@ from core.crypto import (
 
 def test_domain_separation_produces_distinct_keys(tmp_path, monkeypatch):
     """
-    Ensure that the Eclipse key and Vault key derived from the EXACT same password
+    Ensure that the Eclipse key and Vault key derived from the EXACT same
+    password
     are cryptographically independent (HKDF domain separation).
     """
     import core.crypto as crypto
+
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
 
@@ -42,6 +44,7 @@ def test_domain_separation_produces_distinct_keys(tmp_path, monkeypatch):
 def test_keys_are_deterministic(tmp_path, monkeypatch):
     """Deriving twice with same password and salt must yield identical keys."""
     import core.crypto as crypto
+
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
 
@@ -57,13 +60,16 @@ def test_keys_are_deterministic(tmp_path, monkeypatch):
 
 
 def test_session_key_uses_compatible_vault_hkdf():
-    """A fixed vector protects existing envelopes against a changed HKDF context."""
+    """A fixed vector protects existing envelopes against a changed HKDF
+    context."""
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
     base_key = bytes(range(32))
     legacy_key = HKDF(
-        algorithm=hashes.SHA256(), length=32, salt=None,
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
         info=b"dotghostboard:vault:v2",
     ).derive(base_key)
     assert derive_vault_key_from_session_key(base_key) == legacy_key
@@ -79,6 +85,7 @@ def test_invalid_session_key_cannot_derive_vault_key(key):
 def test_encrypt_decrypt_roundtrip_with_both_keys(tmp_path, monkeypatch):
     """Both keys must function properly with standard AES-256-GCM."""
     import core.crypto as crypto
+
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
 
@@ -109,7 +116,9 @@ def test_secure_zero_scrubs_bytearray():
 
 
 def test_crypto_file_permissions(tmp_path, monkeypatch):
-    """Ensure salt and verifier files are created with 0600 and dir with 0700."""
+    """
+    Ensure salt and verifier files are created with 0600 and dir with 0700.
+    """
     import os
     import stat
     import core.crypto as crypto
@@ -134,6 +143,7 @@ def test_crypto_file_permissions(tmp_path, monkeypatch):
 def test_corrupt_existing_salt_is_never_regenerated(tmp_path, monkeypatch):
     """Refuse to regenerate salt if file exists with length != 32."""
     import core.crypto as crypto
+
     salt_file = tmp_path / "eclipse.salt"
     # Write a corrupt 16-byte salt file
     salt_file.write_bytes(b"short_16_bytes!!")
@@ -141,5 +151,8 @@ def test_corrupt_existing_salt_is_never_regenerated(tmp_path, monkeypatch):
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(salt_file))
 
-    with pytest.raises(RuntimeError, match="Eclipse salt is corrupted; refusing to regenerate it"):
+    with pytest.raises(
+        RuntimeError,
+        match="Eclipse salt is corrupted; refusing to regenerate it",
+    ):
         _load_or_create_salt()

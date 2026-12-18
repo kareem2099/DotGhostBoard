@@ -13,6 +13,7 @@ source "$SCRIPT_DIR/lib/build_common.sh"
 
 APP_NAME="dotghostboard"
 VERSION="$(get_version)"
+DEB_VERSION="$(format_deb_version "$VERSION")"
 PKG_DIR="${APP_NAME}_${VERSION}_amd64"
 
 echo "🧹 Cleaning previous deb package directory..."
@@ -73,7 +74,7 @@ fi
 echo "📝 Generating DEBIAN/control file..."
 cat > "$PKG_DIR/DEBIAN/control" << EOF
 Package: ${APP_NAME}
-Version: ${VERSION}
+Version: ${DEB_VERSION}
 Section: utils
 Priority: optional
 Architecture: amd64

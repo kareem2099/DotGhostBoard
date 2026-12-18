@@ -4,6 +4,7 @@ Qt D-Bus is the primary transport; notify-send is a fallback. A return value of
 True means queued, not delivered: on_result reports transport acceptance. The
 caller may use a tray balloon if both native transports fail.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ _PATH = "/org/freedesktop/Notifications"
 
 def _dbus_value(value, value_type):
     from PyQt6.QtCore import QMetaType, QVariant
+
     variant = QVariant(value)
     variant.convert(QMetaType(value_type.value))
     return variant
@@ -31,6 +33,7 @@ def _dbus_value(value, value_type):
 
 def get_default_icon_path(category: str = "general") -> str:
     from core.paths import resource_path
+
     icon = resource_path("data", "icons", "icon_128.png")
     if os.path.exists(icon):
         return icon
@@ -74,8 +77,12 @@ class _NotificationDispatcher(QObject):
     def __init__(self):
         super().__init__()
         self.moveToThread(QApplication.instance().thread())
-        self.sig_request.connect(self._send, Qt.ConnectionType.QueuedConnection)
-        self.sig_action.connect(self._handle_action, Qt.ConnectionType.QueuedConnection)
+        self.sig_request.connect(
+            self._send, Qt.ConnectionType.QueuedConnection
+        )
+        self.sig_action.connect(
+            self._handle_action, Qt.ConnectionType.QueuedConnection
+        )
         self.sig_cancel.connect(self.cancel, Qt.ConnectionType.AutoConnection)
         self._generation = 0
         self._bus = None
@@ -92,20 +99,38 @@ class _NotificationDispatcher(QObject):
             return self._bus.isConnected()
         try:
             from PyQt6.QtDBus import QDBusConnection, QDBusServiceWatcher
+
             bus = QDBusConnection.sessionBus()
             if not bus.isConnected():
                 return False
-            actions = bus.connect(_SERVICE, _PATH, _SERVICE, "ActionInvoked", self._action)
-            closed = bus.connect(_SERVICE, _PATH, _SERVICE, "NotificationClosed", self._closed)
+            actions = bus.connect(
+                _SERVICE, _PATH, _SERVICE, "ActionInvoked", self._action
+            )
+            closed = bus.connect(
+                _SERVICE, _PATH, _SERVICE, "NotificationClosed", self._closed
+            )
             if not actions or not closed:
-                bus.disconnect(_SERVICE, _PATH, _SERVICE, "ActionInvoked", self._action)
-                bus.disconnect(_SERVICE, _PATH, _SERVICE, "NotificationClosed", self._closed)
+                bus.disconnect(
+                    _SERVICE, _PATH, _SERVICE, "ActionInvoked", self._action
+                )
+                bus.disconnect(
+                    _SERVICE,
+                    _PATH,
+                    _SERVICE,
+                    "NotificationClosed",
+                    self._closed,
+                )
                 return False
             self._bus = bus
             self._service_watcher = QDBusServiceWatcher(
-                _SERVICE, bus, QDBusServiceWatcher.WatchModeFlag.WatchForOwnerChange, self,
+                _SERVICE,
+                bus,
+                QDBusServiceWatcher.WatchModeFlag.WatchForOwnerChange,
+                self,
             )
-            self._service_watcher.serviceOwnerChanged.connect(self._owner_changed)
+            self._service_watcher.serviceOwnerChanged.connect(
+                self._owner_changed
+            )
             return True
         except (ImportError, RuntimeError):
             return False
@@ -114,12 +139,12 @@ class _NotificationDispatcher(QObject):
     def _owner_changed(self, service, old_owner, new_owner):
         self._actions.clear()
 
-    @pyqtSlot('uint', str)
+    @pyqtSlot("uint", str)
     def _action(self, notification_id, action):
         if action == "default":
             _invoke(self._actions.pop(notification_id, None))
 
-    @pyqtSlot('uint', 'uint')
+    @pyqtSlot("uint", "uint")
     def _closed(self, notification_id, reason):
         self._actions.pop(notification_id, None)
 
@@ -133,8 +158,15 @@ class _NotificationDispatcher(QObject):
             return
         from PyQt6.QtCore import QMetaType
         from PyQt6.QtDBus import QDBusMessage, QDBusPendingCallWatcher
-        message = QDBusMessage.createMethodCall(_SERVICE, _PATH, _SERVICE, "Notify")
-        actions = ["default", request.action_label] if request.action_callback else []
+
+        message = QDBusMessage.createMethodCall(
+            _SERVICE, _PATH, _SERVICE, "Notify"
+        )
+        actions = (
+            ["default", request.action_label]
+            if request.action_callback
+            else []
+        )
         hints = {
             "urgency": _dbus_value(
                 {"low": 0, "normal": 1, "critical": 2}.get(request.urgency, 1),
@@ -142,19 +174,31 @@ class _NotificationDispatcher(QObject):
             ),
             "suppress-sound": not request.sound,
         }
-        message.setArguments([
-            request.app_name, _dbus_value(0, QMetaType.Type.UInt),
-            request.icon, request.title, escape(request.message),
-            _dbus_value(actions, QMetaType.Type.QStringList), hints, request.timeout_ms,
-        ])
-        watcher = QDBusPendingCallWatcher(self._bus.asyncCall(message, 3000), self)
+        message.setArguments(
+            [
+                request.app_name,
+                _dbus_value(0, QMetaType.Type.UInt),
+                request.icon,
+                request.title,
+                escape(request.message),
+                _dbus_value(actions, QMetaType.Type.QStringList),
+                hints,
+                request.timeout_ms,
+            ]
+        )
+        watcher = QDBusPendingCallWatcher(
+            self._bus.asyncCall(message, 3000), self
+        )
 
         def finished(call):
             from PyQt6.QtDBus import QDBusPendingReply
+
             reply = QDBusPendingReply(call)
             call.deleteLater()
             if reply.isError():
-                logger.debug("D-Bus notification failed: %s", reply.error().message())
+                logger.debug(
+                    "D-Bus notification failed: %s", reply.error().message()
+                )
                 if generation == self._generation:
                     self._send_cli(request, generation)
                 return
@@ -171,10 +215,16 @@ class _NotificationDispatcher(QObject):
         if self._bus:
             from PyQt6.QtCore import QMetaType
             from PyQt6.QtDBus import QDBusMessage
+
             message = QDBusMessage.createMethodCall(
-                _SERVICE, _PATH, _SERVICE, "CloseNotification",
+                _SERVICE,
+                _PATH,
+                _SERVICE,
+                "CloseNotification",
             )
-            message.setArguments([_dbus_value(notification_id, QMetaType.Type.UInt)])
+            message.setArguments(
+                [_dbus_value(notification_id, QMetaType.Type.UInt)]
+            )
             self._bus.asyncCall(message, 1000)
 
     def _send_cli(self, request, generation):
@@ -183,9 +233,17 @@ class _NotificationDispatcher(QObject):
             _invoke(request.on_result, False)
             return
         args = [
-            "-p", "-a", request.app_name, "-i", request.icon,
-            "-t", str(request.timeout_ms), "-u", request.urgency,
-            "-h", f"boolean:suppress-sound:{str(not request.sound).lower()}",
+            "-p",
+            "-a",
+            request.app_name,
+            "-i",
+            request.icon,
+            "-t",
+            str(request.timeout_ms),
+            "-u",
+            request.urgency,
+            "-h",
+            f"boolean:suppress-sound:{str(not request.sound).lower()}",
         ]
         if request.action_callback:
             args += ["-A", f"default={request.action_label}"]
@@ -207,16 +265,23 @@ class _NotificationDispatcher(QObject):
 
         def read_output():
             nonlocal output, accepted, action_handled
-            output += bytes(process.readAllStandardOutput()).decode("utf-8", errors="replace")
+            output += bytes(process.readAllStandardOutput()).decode(
+                "utf-8", errors="replace"
+            )
             while "\n" in output:
                 line, output = output.split("\n", 1)
                 line = line.strip()
                 if line.isdigit() and int(line) > 0:
                     accepted = True
-                    timer.stop()  # Wait for action/close, not an arbitrary expiry estimate.
+                    # Wait for action/close, not an arbitrary expiry estimate.
+                    timer.stop()
                     report(True)
-                elif (line == "default" and accepted and not action_handled
-                      and generation == self._generation):
+                elif (
+                    line == "default"
+                    and accepted
+                    and not action_handled
+                    and generation == self._generation
+                ):
                     action_handled = True
                     _invoke(request.action_callback)
 
@@ -246,7 +311,8 @@ class _NotificationDispatcher(QObject):
         process.errorOccurred.connect(failed)
         timer.timeout.connect(no_reply)
         process.start(executable, args)
-        timer.start(5000)  # Delivery handshake only; never limits action lifetime.
+        # Delivery handshake only; never limits action lifetime.
+        timer.start(5000)
 
     @pyqtSlot()
     def cancel(self):
@@ -269,7 +335,9 @@ def _get_dispatcher():
     with _dispatcher_lock:
         if _dispatcher_instance is None:
             _dispatcher_instance = _NotificationDispatcher()
-            QApplication.instance().aboutToQuit.connect(_dispatcher_instance.cancel)
+            QApplication.instance().aboutToQuit.connect(
+                _dispatcher_instance.cancel
+            )
     return _dispatcher_instance
 
 
@@ -285,18 +353,36 @@ def cancel_desktop_notifications():
 
 
 def send_desktop_notification(
-    title: str, message: str, app_name: str = "DotGhostBoard", icon: str | None = None,
-    timeout_ms: int = 5000, urgency: str = "normal", action_label: str | None = None,
-    action_callback: Callable | None = None, *, sound: bool = True,
+    title: str,
+    message: str,
+    app_name: str = "DotGhostBoard",
+    icon: str | None = None,
+    timeout_ms: int = 5000,
+    urgency: str = "normal",
+    action_label: str | None = None,
+    action_callback: Callable | None = None,
+    *,
+    sound: bool = True,
     on_result: Callable | None = None,
 ) -> bool:
-    """Queue delivery. on_result(bool) reports acceptance/failure on the GUI thread."""
+    """Queue delivery. on_result(bool) reports acceptance/failure on the GUI
+    thread."""
     dispatcher = _get_dispatcher()
     if dispatcher is None:
         return False
-    dispatcher.sig_request.emit(_Request(
-        title, message, app_name, icon or get_default_icon_path(), timeout_ms,
-        urgency, action_label or "Open DotGhostBoard", action_callback, sound, on_result,
-        dispatcher._generation,
-    ))
+    dispatcher.sig_request.emit(
+        _Request(
+            title,
+            message,
+            app_name,
+            icon or get_default_icon_path(),
+            timeout_ms,
+            urgency,
+            action_label or "Open DotGhostBoard",
+            action_callback,
+            sound,
+            on_result,
+            dispatcher._generation,
+        )
+    )
     return True

@@ -24,7 +24,6 @@ class CollectionService:
         """Find a collection by id."""
         return self._storage.get_collection_by_id(coll_id)
 
-
     def create_collection(self, name: str) -> Optional[int]:
         """
         Create a new collection.
@@ -49,7 +48,9 @@ class CollectionService:
         """Delete collection and unassign its items."""
         return self._storage.delete_collection(coll_id)
 
-    def move_item_to_collection(self, item_id: int, coll_id: Optional[int]) -> bool:
+    def move_item_to_collection(
+        self, item_id: int, coll_id: Optional[int]
+    ) -> bool:
         """Assign or unassign an item to/from a collection."""
         self._storage.move_to_collection(item_id, coll_id)
         return True

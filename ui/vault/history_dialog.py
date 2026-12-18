@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 from typing import Optional
 
 from PyQt6.QtCore import Qt, QTimer
@@ -28,7 +29,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core.security.vault import VaultSummary
+from core.security.vault import VaultLockedError, VaultSummary
 from ui.vault.vault_controller import VaultController
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ class HistoryEntryWidget(QFrame):
     ):
         super().__init__(parent)
         self._entry_idx = entry_idx
-        self._data = entry_data
+        self._data = {k: v for k, v in entry_data.items() if k != "plaintext"}
         self._controller = controller
         self._on_revert_cb = on_revert_cb
         self._is_revealed = False
@@ -55,10 +56,18 @@ class HistoryEntryWidget(QFrame):
 
         self.setObjectName("HistoryEntryWidget")
         self._build_ui()
+        self._reveal_timer = QTimer(self)
+        self._reveal_timer.setSingleShot(True)
+        self._reveal_timer.setInterval(15_000)
+        self._reveal_timer.timeout.connect(self._mask)
 
     def scrub(self) -> None:
         """Wipe plaintext in memory and mask display."""
         self._plaintext = ""
+        self._mask()
+
+    def _mask(self) -> None:
+        self._reveal_timer.stop()
         self._is_revealed = False
         self._payload_label.setText("••••••••••••••••")
         self._payload_label.setProperty("revealed", "false")
@@ -101,19 +110,25 @@ class HistoryEntryWidget(QFrame):
         self._reveal_btn = QPushButton("👁️ Reveal")
         self._reveal_btn.setObjectName("HistoryToolBtn")
         self._reveal_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._reveal_btn.setToolTip("Temporarily reveal this version's plaintext (15s auto-mask)")
+        self._reveal_btn.setToolTip(
+            "Temporarily reveal this version's plaintext (15s auto-mask)"
+        )
         self._reveal_btn.clicked.connect(self._toggle_reveal)
 
         self._copy_btn = QPushButton("📋 Copy")
         self._copy_btn.setObjectName("HistoryToolBtn")
         self._copy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._copy_btn.setToolTip("Copy this version to clipboard (30s auto-wipe)")
+        self._copy_btn.setToolTip(
+            "Copy this version to clipboard (30s auto-wipe)"
+        )
         self._copy_btn.clicked.connect(self._on_copy)
 
         self._revert_btn = QPushButton("↺ Revert to this")
         self._revert_btn.setObjectName("HistoryRevertBtn")
         self._revert_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._revert_btn.setToolTip("Roll back secret to this previous version safely")
+        self._revert_btn.setToolTip(
+            "Roll back secret to this previous version safely"
+        )
         self._revert_btn.clicked.connect(self._on_revert)
 
         actions.addWidget(self._reveal_btn)
@@ -128,11 +143,9 @@ class HistoryEntryWidget(QFrame):
             self._payload_label.setProperty("revealed", "true")
             self._reveal_btn.setText("🙈 Hide")
             self._is_revealed = True
+            self._reveal_timer.start()
         else:
-            self._payload_label.setText("••••••••••••••••")
-            self._payload_label.setProperty("revealed", "false")
-            self._reveal_btn.setText("👁️ Reveal")
-            self._is_revealed = False
+            self._mask()
 
         if self._payload_label.style():
             self._payload_label.style().unpolish(self._payload_label)
@@ -181,10 +194,12 @@ class PasswordHistoryDialog(QDialog):
         self._controller.vault_locked.connect(self.close)
 
     def _apply_style(self) -> None:
-        """Apply theme from ui/ghost.qss if not already active on the application."""
+        """Apply theme from ui/ghost.qss if not already active on the
+        application."""
         app = QApplication.instance()
         if not self.styleSheet() and not (app and app.styleSheet()):
             from core.paths import resource_path
+
             qss_file = resource_path("ui", "ghost.qss")
             if os.path.exists(qss_file):
                 try:
@@ -232,7 +247,8 @@ class PasswordHistoryDialog(QDialog):
         shield_icon.setStyleSheet("font-size: 16px; background: transparent;")
         ib_text = QLabel(
             "Historical versions are encrypted with AES-256-GCM. "
-            "Reverting safely saves your current secret to history so nothing is lost."
+            "Reverting safely saves your current secret to history so "
+            "nothing is lost."
         )
         ib_text.setObjectName("HistoryInfoBannerText")
         ib_text.setWordWrap(True)
@@ -241,8 +257,9 @@ class PasswordHistoryDialog(QDialog):
         layout.addWidget(info_banner)
 
         desc_lbl = QLabel(
-            "DotGhostBoard automatically retains up to 3 previous encrypted versions. "
-            "You can reveal, copy, or revert to any past password at any time."
+            "DotGhostBoard automatically retains up to 3 previous "
+            "encrypted versions. You can reveal, copy, or revert to any "
+            "past password at any time."
         )
         desc_lbl.setObjectName("HistoryDescLabel")
         desc_lbl.setWordWrap(True)
@@ -288,8 +305,9 @@ class PasswordHistoryDialog(QDialog):
 
         if not records:
             empty_lbl = QLabel(
-                "No previous password versions recorded for this item yet.\n"
-                "Versions are saved automatically whenever you edit or rotate a secret."
+                "No previous password versions recorded for this item "
+                "yet.\nVersions are saved automatically whenever you edit "
+                "or rotate a secret."
             )
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_lbl.setObjectName("HistoryEmptyLabel")
@@ -313,17 +331,31 @@ class PasswordHistoryDialog(QDialog):
         reply = QMessageBox.question(
             self,
             "Revert Password",
-            f"Are you sure you want to revert '{self._summary.title}' to this previous version?\n\n"
-            "Your current password will be saved into history so you won't lose it.",
+            f"Are you sure you want to revert '{self._summary.title}' to this"
+            " previous version?\n\nYour current password will be saved into"
+            " history so you won't lose it.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            success = self._controller.restore_secret_history(self._summary.id, history_id)
+            try:
+                success = self._controller.restore_secret_history(
+                    self._summary.id, history_id
+                )
+            except (
+                VaultLockedError,
+                ValueError,
+                OSError,
+                sqlite3.Error,
+            ) as exc:
+                QMessageBox.warning(self, "Could Not Revert", str(exc))
+                return
             if success:
                 QMessageBox.information(
                     self,
                     "Reverted Successfully",
-                    f"'{self._summary.title}' has been reverted to the selected version.",
+                    "'"
+                    f"{self._summary.title}"
+                    "' has been reverted to the selected version.",
                 )
                 self._load_history()
 
@@ -331,3 +363,8 @@ class PasswordHistoryDialog(QDialog):
         for w in self._entry_widgets:
             w.scrub()
         super().closeEvent(event)
+
+    def done(self, result) -> None:
+        for widget in self._entry_widgets:
+            widget.scrub()
+        super().done(result)

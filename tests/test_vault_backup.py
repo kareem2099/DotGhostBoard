@@ -35,7 +35,9 @@ def backup_vault_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db_1)
     monkeypatch.setattr(storage, "DB_PATH", ghost_db)
 
@@ -52,24 +54,36 @@ def backup_vault_env(tmp_path, monkeypatch):
     }
 
 
-def test_export_package_format_and_cryptographic_confidentiality(backup_vault_env):
-    """Verify exported file contains valid magic header and NO plaintext leaks."""
+def test_export_package_format_and_cryptographic_confidentiality(
+    backup_vault_env,
+):
+    """
+    Verify exported file contains valid magic header and NO plaintext leaks.
+    """
     vault_db = backup_vault_env["vault_db_1"]
     service = VaultService(VaultRepository(db_path=vault_db))
     service.unlock("MasterPass123!")
 
-    service.add_secret("Production DB", "super_secret_database_password_999", category="password")
-    service.add_secret("Stripe Key", "sk_live_very_secret_api_key_456", category="token")
+    service.add_secret(
+        "Production DB",
+        "super_secret_database_password_999",
+        category="password",
+    )
+    service.add_secret(
+        "Stripe Key", "sk_live_very_secret_api_key_456", category="token"
+    )
 
     data = export_vault_package(service, "BackupPassphrase888!")
 
     # Magic header check
     assert data.startswith(MAGIC)
     assert data[4] == BACKUP_FORMAT_VERSION
-    # Header (4) + Version (1) + Salt (16) + Nonce (12) + Tag (16) = minimum 49 bytes
+    # Header (4) + Version (1) + Salt (16) + Nonce (12) + Tag (16) = minimum
+    # 49 bytes
     assert len(data) > 49
 
-    # Plaintext leak test: Raw sensitive text must NOT appear anywhere in the binary
+    # Plaintext leak test: Raw sensitive text must NOT appear anywhere in the
+    # binary
     assert b"super_secret_database_password_999" not in data
     assert b"sk_live_very_secret_api_key_456" not in data
     assert b"Production DB" not in data
@@ -77,7 +91,8 @@ def test_export_package_format_and_cryptographic_confidentiality(backup_vault_en
 
 
 def test_export_import_full_roundtrip(backup_vault_env):
-    """Verify secrets and metadata are accurately decrypted and restored into target vault."""
+    """Verify secrets and metadata are accurately decrypted and restored into
+    target vault."""
     vault_db_1 = backup_vault_env["vault_db_1"]
     vault_db_2 = backup_vault_env["vault_db_2"]
 
@@ -85,8 +100,15 @@ def test_export_import_full_roundtrip(backup_vault_env):
     service_src = VaultService(VaultRepository(db_path=vault_db_1))
     service_src.unlock("MasterPass123!")
 
-    service_src.add_secret("API Token", "token_payload_abc", category="token", expires_at="2026-12-31T23:59:59")
-    service_src.add_secret("SSH Key", "ssh-rsa AAAAB3NzaC1yc2E...", category="key")
+    service_src.add_secret(
+        "API Token",
+        "token_payload_abc",
+        category="token",
+        expires_at="2026-12-31T23:59:59",
+    )
+    service_src.add_secret(
+        "SSH Key", "ssh-rsa AAAAB3NzaC1yc2E...", category="key"
+    )
 
     package_bytes = export_vault_package(service_src, "TransferKey99!")
 
@@ -114,7 +136,8 @@ def test_export_import_full_roundtrip(backup_vault_env):
 
 
 def test_import_with_wrong_passphrase_raises_error(backup_vault_env):
-    """Verify incorrect passphrase cannot decrypt the package and raises ValueError."""
+    """Verify incorrect passphrase cannot decrypt the package and raises
+    ValueError."""
     vault_db_1 = backup_vault_env["vault_db_1"]
     vault_db_2 = backup_vault_env["vault_db_2"]
 
@@ -127,7 +150,9 @@ def test_import_with_wrong_passphrase_raises_error(backup_vault_env):
     service_dst = VaultService(VaultRepository(db_path=vault_db_2))
     service_dst.unlock("MasterPass123!")
 
-    with pytest.raises(ValueError, match="Incorrect passphrase or corrupted backup file"):
+    with pytest.raises(
+        ValueError, match="Incorrect passphrase or corrupted backup file"
+    ):
         import_vault_package(service_dst, package_bytes, "WrongPass999!")
 
 
@@ -141,7 +166,11 @@ def test_import_corrupted_file_raises_error(backup_vault_env):
         import_vault_package(service, b"DGBV\x01short", "AnyPass123!")
 
     with pytest.raises(ValueError, match="not a DotGhostBoard .vault file"):
-        import_vault_package(service, b"NOT_A_VAULT_BACKUP_1234567890_1234567890_1234567890", "AnyPass123!")
+        import_vault_package(
+            service,
+            b"NOT_A_VAULT_BACKUP_1234567890_1234567890_1234567890",
+            "AnyPass123!",
+        )
 
     # Verify that tampering with version or header fails authentication
     service.add_secret("Secret", "tamper_proof_value")
@@ -152,12 +181,15 @@ def test_import_corrupted_file_raises_error(backup_vault_env):
 
 
 def test_import_duplicate_skipping_policy(backup_vault_env):
-    """Verify duplicate secrets with same title, category, and payload are skipped."""
+    """Verify duplicate secrets with same title, category, and payload are
+    skipped."""
     vault_db_1 = backup_vault_env["vault_db_1"]
     service = VaultService(VaultRepository(db_path=vault_db_1))
     service.unlock("MasterPass123!")
 
-    service.add_secret("Existing Item", "identical_secret_payload", category="password")
+    service.add_secret(
+        "Existing Item", "identical_secret_payload", category="password"
+    )
     package_bytes = export_vault_package(service, "Passphrase12345!")
 
     # Import back into same vault
@@ -168,8 +200,11 @@ def test_import_duplicate_skipping_policy(backup_vault_env):
 
 
 def test_vault_controller_export_and_import(backup_vault_env, qapp):
-    """Verify VaultController methods handle export/import and lock state enforcement."""
-    service = VaultService(VaultRepository(db_path=backup_vault_env["vault_db_1"]))
+    """Verify VaultController methods handle export/import and lock state
+    enforcement."""
+    service = VaultService(
+        VaultRepository(db_path=backup_vault_env["vault_db_1"])
+    )
     controller = VaultController(service)
 
     export_path = str(backup_vault_env["tmp_path"] / "ctrl_backup.vault")
@@ -189,7 +224,9 @@ def test_vault_controller_export_and_import(backup_vault_env, qapp):
     assert os.path.isfile(export_path)
 
     # Import into fresh controller
-    service2 = VaultService(VaultRepository(db_path=backup_vault_env["vault_db_2"]))
+    service2 = VaultService(
+        VaultRepository(db_path=backup_vault_env["vault_db_2"])
+    )
     controller2 = VaultController(service2)
     controller2.unlock("MasterPass123!")
 
@@ -200,7 +237,8 @@ def test_vault_controller_export_and_import(backup_vault_env, qapp):
 
 
 def test_vault_backup_dialog_export_and_import(qapp):
-    """Verify VaultBackupDialog validation rules, toggle show pw, and return values."""
+    """Verify VaultBackupDialog validation rules, toggle show pw, and return
+    values."""
     from ui.vault.backup_dialog import VaultBackupDialog
 
     # Export mode: min length 8

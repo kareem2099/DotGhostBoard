@@ -16,7 +16,8 @@ def create_collection(name: str) -> int:
     now = datetime.now().isoformat()
     with _db() as conn:
         cursor = conn.execute(
-            "INSERT OR IGNORE INTO collections (name, created_at, updated_at) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO collections (name, created_at, "
+            "updated_at) VALUES (?, ?, ?)",
             (name, now, now),
         )
         if cursor.lastrowid:
@@ -29,11 +30,13 @@ def create_collection(name: str) -> int:
 
 
 def delete_collection(collection_id: int) -> bool:
-    """Delete a collection. Items in it become uncategorized (collection_id = NULL)."""
+    """Delete a collection. Items in it become uncategorized (collection_id =
+    NULL)."""
     with _db() as conn:
         # Unlink items first
         conn.execute(
-            "UPDATE clipboard_items SET collection_id = NULL WHERE collection_id = ?",
+            "UPDATE clipboard_items SET collection_id = NULL WHERE "
+            "collection_id = ?",
             (collection_id,),
         )
         conn.execute("DELETE FROM collections WHERE id = ?", (collection_id,))
@@ -78,33 +81,36 @@ def rename_collection(collection_id: int, new_name: str) -> bool:
 
 
 def move_to_collection(item_id: int, collection_id: int | None) -> None:
-    """Move an item to a collection (or uncategorized if collection_id is None)."""
+    """Move an item to a collection (or uncategorized if collection_id is
+    None)."""
     now = datetime.now().isoformat()
     with _db() as conn:
         conn.execute(
-            "UPDATE clipboard_items SET collection_id = ?, updated_at = ? WHERE id = ?",
+            "UPDATE clipboard_items SET collection_id = ?, updated_at = ? "
+            "WHERE id = ?",
             (collection_id, now, item_id),
         )
 
 
-def get_items_by_collection(collection_id: int | None, limit: int = 200, offset: int = 0) -> list[dict]:
+def get_items_by_collection(
+    collection_id: int | None,
+    limit: int = 200,
+    offset: int = 0,
+    *,
+    query=None,
+    tag_filter=None,
+) -> list[dict]:
     """
     Return items in a specific collection.
     If collection_id is None, return uncategorized items.
     """
-    with _db() as conn:
-        if collection_id is None:
-            cursor = conn.execute("""
-                SELECT * FROM clipboard_items
-                WHERE collection_id IS NULL
-                ORDER BY is_pinned DESC, created_at DESC
-                LIMIT ? OFFSET ?
-            """, (limit, offset))
-        else:
-            cursor = conn.execute("""
-                SELECT * FROM clipboard_items
-                WHERE collection_id = ?
-                ORDER BY is_pinned DESC, created_at DESC
-                LIMIT ? OFFSET ?
-            """, (collection_id, limit, offset))
-        return [dict(row) for row in cursor.fetchall()]
+    from .queries import query_items
+
+    return query_items(
+        collection_id=collection_id,
+        uncategorized=collection_id is None,
+        query=query,
+        tag=tag_filter,
+        limit=limit,
+        offset=offset,
+    )

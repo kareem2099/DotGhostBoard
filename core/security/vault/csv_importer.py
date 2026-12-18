@@ -31,7 +31,6 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
-
 # ── Password Strength Regex Engine ───────────────────────────────────────────
 
 # Common / trivially-guessable patterns (partial match)
@@ -40,7 +39,9 @@ _COMMON_PATTERNS: list[re.Pattern] = [
     re.compile(r"^(123456|1234567|12345678|123456789|1234567890)$"),
     re.compile(r"^(qwerty|qwertyuiop|asdfgh|zxcvbn)$", re.IGNORECASE),
     re.compile(r"^(admin|root|login|user|guest|test|demo)$", re.IGNORECASE),
-    re.compile(r"^(abc123|letmein|welcome|monkey|dragon|iloveyou)$", re.IGNORECASE),
+    re.compile(
+        "^(abc123|letmein|welcome|monkey|dragon|iloveyou)$", re.IGNORECASE
+    ),
     re.compile(r"^(.)\1{4,}$"),
     re.compile(r"^(01234|12345|23456|34567|45678|56789|67890)+$"),
 ]
@@ -80,7 +81,12 @@ def analyse_password_strength(password: str) -> dict:
     score = 0
 
     if not password:
-        return {"score": 0, "label": "Empty", "issues": ["Password is empty"], "is_weak": True}
+        return {
+            "score": 0,
+            "label": "Empty",
+            "issues": ["Password is empty"],
+            "is_weak": True,
+        }
 
     length = len(password)
 
@@ -102,7 +108,9 @@ def analyse_password_strength(password: str) -> dict:
     classes = _character_classes(password)
     score += classes * 7
     if classes < 2:
-        issues.append("Uses only one character class (add uppercase, digits, or symbols)")
+        issues.append(
+            "Uses only one character class (add uppercase, digits, or symbols)"
+        )
 
     # Common patterns (-30 pts)
     for pattern in _COMMON_PATTERNS:
@@ -147,19 +155,27 @@ def analyse_password_strength(password: str) -> dict:
     }
 
 
-# ── CSV Source Detection ──────────────────────────────────────────────────────
+# ── CSV Source Detection ────────────────────────────────────────────────
 
 _SOURCE_PROFILES: dict[str, tuple[str, ...]] = {
-    "google":     ("name", "url", "username", "password"),
-    "edge":       ("name", "url", "username", "password"),
-    "firefox":    ("url", "username", "password"),
-    "bitwarden":  ("name", "login_uri", "login_username", "login_password"),
-    "1password":  ("title", "username", "password", "urls"),
-    "lastpass":   ("url", "username", "password", "name", "grouping"),
-    "generic":    ("name", "password"),
+    "google": ("name", "url", "username", "password"),
+    "edge": ("name", "url", "username", "password"),
+    "firefox": ("url", "username", "password"),
+    "bitwarden": ("name", "login_uri", "login_username", "login_password"),
+    "1password": ("title", "username", "password", "urls"),
+    "lastpass": ("url", "username", "password", "name", "grouping"),
+    "generic": ("name", "password"),
 }
 
-_DETECTION_ORDER = ["bitwarden", "1password", "lastpass", "google", "firefox", "edge", "generic"]
+_DETECTION_ORDER = [
+    "bitwarden",
+    "1password",
+    "lastpass",
+    "google",
+    "firefox",
+    "edge",
+    "generic",
+]
 
 
 def detect_csv_source(headers: list[str]) -> str:
@@ -171,11 +187,13 @@ def detect_csv_source(headers: list[str]) -> str:
     return "generic"
 
 
-# ── Parsed Entry ──────────────────────────────────────────────────────────────
+# ── Parsed Entry ────────────────────────────────────────────────────────
+
 
 @dataclass
 class CsvEntry:
     """A single password row parsed from a CSV export."""
+
     title: str
     username: str
     password: str
@@ -207,69 +225,78 @@ class CsvEntry:
         return self.strength.get("score", 0)
 
 
-# ── Per-source Row Extractor ──────────────────────────────────────────────────
+# ── Per-source Row Extractor ────────────────────────────────────────────
+
 
 def password_from_vault_payload(plaintext: str) -> Optional[str]:
     """Read the password part of the existing CSV-import payload format.
 
     Metadata follows the password as labelled lines. Keep any newlines inside
     the password, and never index usernames, URLs or notes as separate secrets.
-    This also supports records imported before password-field recognition existed.
+    This also supports records imported before password-field recognition
+    existed.
     """
     boundaries = [
-        position for label in ("username", "url", "notes")
+        position
+        for label in ("username", "url", "notes")
         if (position := plaintext.find(f"\n{label}: ")) > 0
     ]
-    return plaintext[:min(boundaries)] if boundaries else None
+    return plaintext[: min(boundaries)] if boundaries else None
+
 
 def _extract_row(row: dict, source: str) -> Optional[CsvEntry]:
-    def g(key: str) -> str:
+    def g(key: str, *, preserve=False) -> str:
         for k, v in row.items():
             if k.strip().lower() == key:
-                return (v or "").strip()
+                value = v or ""
+                return value if preserve else value.strip()
         return ""
 
     if source in ("google", "edge"):
-        title    = g("name")
+        title = g("name")
         username = g("username")
-        password = g("password")
-        url      = g("url")
-        notes    = ""
+        password = g("password", preserve=True)
+        url = g("url")
+        notes = ""
 
     elif source == "firefox":
-        title    = g("url")
+        title = g("url")
         username = g("username")
-        password = g("password")
-        url      = g("url")
-        notes    = ""
+        password = g("password", preserve=True)
+        url = g("url")
+        notes = ""
 
     elif source == "bitwarden":
-        title    = g("name")
+        title = g("name")
         username = g("login_username")
-        password = g("login_password")
-        url      = g("login_uri")
-        notes    = g("notes")
+        password = g("login_password", preserve=True)
+        url = g("login_uri")
+        notes = g("notes")
 
     elif source == "1password":
-        title    = g("title")
+        title = g("title")
         username = g("username")
-        password = g("password")
-        url      = g("urls")
-        notes    = g("notes")
+        password = g("password", preserve=True)
+        url = g("urls")
+        notes = g("notes")
 
     elif source == "lastpass":
-        title    = g("name")
+        title = g("name")
         username = g("username")
-        password = g("password")
-        url      = g("url")
-        notes    = g("extra")
+        password = g("password", preserve=True)
+        url = g("url")
+        notes = g("extra")
 
     else:  # generic
-        title    = g("name") or g("title") or g("label") or g("site")
+        title = g("name") or g("title") or g("label") or g("site")
         username = g("username") or g("user") or g("email") or g("login")
-        password = g("password") or g("pass") or g("secret")
-        url      = g("url") or g("uri") or g("website") or g("site")
-        notes    = g("notes") or g("comment") or g("extra")
+        password = (
+            g("password", preserve=True)
+            or g("pass", preserve=True)
+            or g("secret", preserve=True)
+        )
+        url = g("url") or g("uri") or g("website") or g("site")
+        notes = g("notes") or g("comment") or g("extra")
 
     if not password:
         return None
@@ -285,11 +312,13 @@ def _extract_row(row: dict, source: str) -> Optional[CsvEntry]:
     )
 
 
-# ── Public Parser ─────────────────────────────────────────────────────────────
+# ── Public Parser ───────────────────────────────────────────────────────
+
 
 @dataclass
 class CsvParseResult:
     """Result from parse_csv_export."""
+
     source: str
     entries: list[CsvEntry]
     skipped_rows: int = 0
@@ -309,7 +338,9 @@ def parse_csv_export(csv_text: str) -> CsvParseResult:
 
     Raises ValueError if file appears empty or has no recognisable headers.
     """
-    reader = csv.DictReader(io.StringIO(csv_text.strip()))
+    # A BOM is not part of the first header. Whitespace in values is data,
+    # particularly in passwords at the end of an unquoted final row.
+    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
     headers = reader.fieldnames or []
     if not headers:
         raise ValueError("CSV file has no headers — cannot parse.")
@@ -319,6 +350,12 @@ def parse_csv_export(csv_text: str) -> CsvParseResult:
     skipped = 0
 
     for row in reader:
+        if None in row:
+            raise ValueError(
+                "Invalid CSV row "
+                f"{reader.line_num}"
+                ": extra columns; quote values containing commas."
+            )
         entry = _extract_row(row, source)
         if entry is None:
             skipped += 1
@@ -335,3 +372,21 @@ def parse_csv_export(csv_text: str) -> CsvParseResult:
         weak_count=weak_count,
         total_count=len(entries),
     )
+
+
+def import_csv_entries(service, entries: list[CsvEntry]) -> dict[str, int]:
+    """Merge CSV credentials using the same duplicate policy as encrypted
+    imports."""
+    from core.security.vault.backup import _import_payload
+
+    service._require_unlocked()
+    items = [
+        dict(
+            title=entry.title,
+            secret=entry.vault_secret_text,
+            category="password",
+        )
+        for entry in entries
+    ]
+    with service.recovery.batch("import"):
+        return _import_payload(service, items)

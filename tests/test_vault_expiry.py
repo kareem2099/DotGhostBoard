@@ -36,7 +36,9 @@ def expiry_vault_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(crypto, "_CFG_DIR", str(tmp_path))
     monkeypatch.setattr(crypto, "_SALT_FILE", str(tmp_path / "eclipse.salt"))
-    monkeypatch.setattr(crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify"))
+    monkeypatch.setattr(
+        crypto, "_VERIFY_FILE", str(tmp_path / "eclipse.verify")
+    )
     monkeypatch.setattr(vdb, "VAULT_DB_PATH", vault_db)
     monkeypatch.setattr(storage, "DB_PATH", ghost_db)
 
@@ -60,28 +62,37 @@ def test_vault_item_and_summary_expiry_properties():
 
     # Future item
     sum_future = VaultSummary(
-        id=1, title="Future", category="password",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=future_date
+        id=1,
+        title="Future",
+        category="password",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=future_date,
     )
     assert not sum_future.is_expired
     assert sum_future.days_remaining is not None
     assert sum_future.days_remaining >= 14
 
     item_future = VaultItem(
-        id=1, title="Future", category="password",
+        id=1,
+        title="Future",
+        category="password",
         ciphertext="enc",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=future_date
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=future_date,
     )
     assert not item_future.is_expired
     assert item_future.days_remaining is not None
 
     # Near expiry item
     sum_near = VaultSummary(
-        id=2, title="Near", category="token",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=near_date
+        id=2,
+        title="Near",
+        category="token",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=near_date,
     )
     assert not sum_near.is_expired
     assert sum_near.days_remaining is not None
@@ -89,9 +100,12 @@ def test_vault_item_and_summary_expiry_properties():
 
     # Past expired item
     sum_past = VaultSummary(
-        id=3, title="Past", category="key",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=past_date
+        id=3,
+        title="Past",
+        category="key",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=past_date,
     )
     assert sum_past.is_expired
     assert sum_past.days_remaining is not None
@@ -99,9 +113,12 @@ def test_vault_item_and_summary_expiry_properties():
 
     # No expiry item
     sum_none = VaultSummary(
-        id=4, title="None", category="generic",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=None
+        id=4,
+        title="None",
+        category="generic",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=None,
     )
     assert not sum_none.is_expired
     assert sum_none.days_remaining is None
@@ -109,18 +126,26 @@ def test_vault_item_and_summary_expiry_properties():
 
 def test_expiry_persistence_in_service_and_repository(expiry_vault_env):
     """Verify adding and updating secret expiration date persists in SQLite."""
-    service = VaultService(VaultRepository(db_path=expiry_vault_env["vault_db"]))
+    service = VaultService(
+        VaultRepository(db_path=expiry_vault_env["vault_db"])
+    )
     service.unlock("MasterPass123!")
 
     exp_ts = "2027-01-01T23:59:59"
-    item_id = service.add_secret("Rotating Token", "secret_token_123", category="token", expires_at=exp_ts)
+    item_id = service.add_secret(
+        "Rotating Token",
+        "secret_token_123",
+        category="token",
+        expires_at=exp_ts,
+    )
 
     # Verify summary
     summaries = service.list_secrets()
     assert len(summaries) == 1
     assert summaries[0].expires_at == exp_ts
 
-    # Expiry is private metadata inside the authenticated payload, not a SQL column.
+    # Expiry is private metadata inside the authenticated payload, not a SQL
+    # column.
     item = service._repo.get_item(item_id)
     assert item.expires_at is None
     assert exp_ts not in item.ciphertext
@@ -141,7 +166,9 @@ def test_expiry_persistence_in_service_and_repository(expiry_vault_env):
 
 def test_secret_dialog_expiry_controls(qapp):
     """Verify SecretDialog controls, presets, and backward compatibility."""
-    dlg = SecretDialog(title="Temp Secret", category="token", secret_payload="val123")
+    dlg = SecretDialog(
+        title="Temp Secret", category="token", secret_payload="val123"
+    )
 
     # By default, expiry checkbox is unchecked
     assert not dlg._exp_check.isChecked()
@@ -196,8 +223,11 @@ def test_secret_dialog_edit_prefills_expiry(qapp):
 
 
 def test_secret_card_expiry_badge_rendering(expiry_vault_env, qapp):
-    """Verify SecretCard renders correct visual badges based on expiration state."""
-    service = VaultService(VaultRepository(db_path=expiry_vault_env["vault_db"]))
+    """Verify SecretCard renders correct visual badges based on expiration
+    state."""
+    service = VaultService(
+        VaultRepository(db_path=expiry_vault_env["vault_db"])
+    )
     controller = VaultController(service)
 
     now = datetime.now(timezone.utc)
@@ -207,18 +237,24 @@ def test_secret_card_expiry_badge_rendering(expiry_vault_env, qapp):
 
     # 1. No expiry -> No badge
     s_none = VaultSummary(
-        id=1, title="NoExp", category="password",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=None
+        id=1,
+        title="NoExp",
+        category="password",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=None,
     )
     card_none = SecretCard(s_none, controller)
     assert card_none.expiry_badge is None
 
     # 2. Expired -> ⛔ EXPIRED
     s_expired = VaultSummary(
-        id=2, title="Expired", category="password",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=past_date
+        id=2,
+        title="Expired",
+        category="password",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=past_date,
     )
     card_expired = SecretCard(s_expired, controller)
     assert card_expired.expiry_badge is not None
@@ -226,9 +262,12 @@ def test_secret_card_expiry_badge_rendering(expiry_vault_env, qapp):
 
     # 3. Near expiry -> ⚠️ Xd left
     s_near = VaultSummary(
-        id=3, title="Near", category="password",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=near_date
+        id=3,
+        title="Near",
+        category="password",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=near_date,
     )
     card_near = SecretCard(s_near, controller)
     assert card_near.expiry_badge is not None
@@ -236,9 +275,12 @@ def test_secret_card_expiry_badge_rendering(expiry_vault_env, qapp):
 
     # 4. Far future -> ⏳ YYYY-MM-DD
     s_future = VaultSummary(
-        id=4, title="Future", category="password",
-        created_at="2026-01-01T00:00:00", updated_at="2026-01-01T00:00:00",
-        expires_at=future_date
+        id=4,
+        title="Future",
+        category="password",
+        created_at="2026-01-01T00:00:00",
+        updated_at="2026-01-01T00:00:00",
+        expires_at=future_date,
     )
     card_future = SecretCard(s_future, controller)
     assert card_future.expiry_badge is not None

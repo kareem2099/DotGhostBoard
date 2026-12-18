@@ -12,6 +12,7 @@ Wire format for POST /api/sync:
         "payload":   "<base64url: [12b nonce][ciphertext+16b GCM tag]>"
     }
 """
+
 from __future__ import annotations
 
 import os
@@ -21,8 +22,8 @@ from typing import Optional
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-
 # ── Encryption helpers ─────────────────────────────────────────────────────
+
 
 def _encrypt_for_peer(plaintext: str, shared_secret_hex: str) -> str:
     """
@@ -51,6 +52,7 @@ def decrypt_from_peer(payload: str, shared_secret_hex: str) -> Optional[str]:
 
 # ── Sync Engine ────────────────────────────────────────────────────────────
 
+
 class SyncEngine:
     """
     Pushes new clipboard items to all trusted peers in background threads.
@@ -72,6 +74,7 @@ class SyncEngine:
             return
 
         from core import storage
+
         peers = storage.get_all_trusted_peers()
         if not peers:
             return
@@ -91,7 +94,8 @@ class SyncEngine:
         import requests
 
         node_id = peer.get("node_id", "")
-        # ip_address might be a full URL (e.g. "http://x.x.x.x:port") or a plain IP
+        # ip_address might be a full URL (e.g. "http://x.x.x.x:port") or a
+        # plain IP
         ip_raw = peer.get("ip_address", "")
         shared_secret = peer.get("shared_secret", "")
 
@@ -110,9 +114,9 @@ class SyncEngine:
             resp = requests.post(
                 f"{base}/api/sync",
                 json={
-                    "node_id":   self.local_node_id,
+                    "node_id": self.local_node_id,
                     "item_type": item_type,
-                    "payload":   payload,
+                    "payload": payload,
                 },
                 timeout=5,
             )

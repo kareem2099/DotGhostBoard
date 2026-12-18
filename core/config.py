@@ -7,8 +7,10 @@ APP_VERSION = "v2.1.4"
 APP_CODENAME = "Leviathan"
 
 GITHUB_REPO = "kareem2099/DotGhostBoard"
-GITHUB_API_LATEST_RELEASE = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-GITHUB_API_RELEASES       = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
+GITHUB_API_LATEST_RELEASE = (
+    f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+)
+GITHUB_API_RELEASES = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
 
 def get_asset_path(filename: str) -> str:
