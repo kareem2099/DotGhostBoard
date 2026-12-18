@@ -75,6 +75,17 @@
   <url type="donation">https://github.com/sponsors/kareem2099</url>
   
   <releases>
+    <release version="2.1.5" date="2026-12-18">
+      <description>
+        <p>Media Vault, 2FA backup code import, token expiry reminders, and a hardened local API.</p>
+        <ul>
+          <li>Encrypted Media Vault for photos and videos, including HEIC, with encrypted backups.</li>
+          <li>Import 2FA backup codes and get reminded before a Vault token expires.</li>
+          <li>Copies made before unlocking are sealed and reviewed after unlock.</li>
+          <li>The token-protected API answers only this computer, with request size limits.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.4" date="2026-10-21">
       <description>
         <p>Keep protected clipboard capture running when Dashboard locks.</p>

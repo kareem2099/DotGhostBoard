@@ -1,6 +1,6 @@
 # Vault Backup & Recovery
 
-Recovery was introduced in v2.1.3 and remains available in v2.1.4. Earlier packages
+Recovery was introduced in v2.1.3 and remains available in v2.1.5. Earlier packages
 have not been replaced. Recovery requires an existing, readable backup and its passphrase.
 
 ## Set up recovery copies

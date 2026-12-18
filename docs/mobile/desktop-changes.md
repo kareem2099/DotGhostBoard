@@ -10,7 +10,7 @@
 | Desktop | Contents | Required by |
 |---|---|---|
 | **v2.1.5** | Security hardening, no format change | Worth shipping regardless of mobile |
-| **v2.2.0** "Nexus" | As planned in `ROADMAP_2.2.0.md`, with the two corrections below | Nothing on mobile |
+| **v2.2.0** "Nexus" | As planned for Nexus, with the two corrections below | Nothing on mobile |
 | **v2.3.0** "Bridge" | Sync v2, QR pairing, and test vectors | Android v1.2.0. Test vectors are needed earlier, by Android v1.0.0 |
 | **v2.4.0+** | Relay client, then Vault record v3 | Android v2.0.0 and v2.1.0 |
 

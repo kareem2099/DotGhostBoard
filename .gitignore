@@ -111,3 +111,9 @@ PKGBUILD
 # ── Package Build Directories ──
 dotghostboard_*/
 dotghostboard-*/
+# ── Local maintainer files (kept out of the repository) ──
+ROADMAP_2.2.0.md
+roadmap(v2.x).md
+scripts/run_i3_sim.sh
+scripts/build_all.sh
+dotshare-devto.md

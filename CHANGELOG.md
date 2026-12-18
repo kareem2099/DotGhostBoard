@@ -9,6 +9,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.1.5] — 2026-12-18
+
 ### Added
 
 - **Media Vault** (`Ctrl+Shift+M`): an encrypted library for copied images and local
