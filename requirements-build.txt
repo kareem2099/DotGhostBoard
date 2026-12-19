@@ -1,0 +1,15 @@
+# Pinned versions for release packages (.github/workflows/linux-packages.yml).
+# These are the versions the 2.1.5 packages were built and tested with; bump them
+# together and let the package workflow's clean Ubuntu 22.04 test pass before a release.
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.2
+PyQt6-sip==13.12.0
+Pillow==13.0.0
+pillow-heif==1.9.0
+cryptography==50.0.1
+packaging==26.3
+zeroconf==0.151.3
+requests==2.34.2
+qrcode==8.2
+pyinstaller==6.22.2
+pyinstaller-hooks-contrib==2026.7
