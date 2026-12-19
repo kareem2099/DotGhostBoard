@@ -91,8 +91,17 @@ if [ ! -x "$APPIMAGETOOL" ]; then
     fi
 fi
 
+# Runtime: set APPIMAGE_RUNTIME to a verified runtime file (the release workflow pins
+# type2-runtime, a static runtime that needs neither libfuse2 nor the system's glibc).
+# Without it, appimagetool uses its default runtime.
+RUNTIME_ARGS=()
+if [ -n "${APPIMAGE_RUNTIME:-}" ]; then
+    [ -f "$APPIMAGE_RUNTIME" ] || { echo "❌ APPIMAGE_RUNTIME not found: $APPIMAGE_RUNTIME" >&2; exit 1; }
+    RUNTIME_ARGS=(--runtime-file "$APPIMAGE_RUNTIME")
+fi
+
 echo "📦 Packaging AppImage using $APPIMAGETOOL..."
-ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$OUTPUT_APPIMAGE"
+ARCH=x86_64 "$APPIMAGETOOL" "${RUNTIME_ARGS[@]}" "$APPDIR" "$OUTPUT_APPIMAGE"
 
 # Clean up temporary AppDir after completion
 echo "🧹 Cleaning up temporary AppDir..."

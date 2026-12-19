@@ -1,0 +1,175 @@
+name: Linux packages
+
+# Builds every Linux package (DEB, tarball, Arch, AppImage) on Ubuntu 22.04, the oldest
+# Ubuntu LTS in standard support, so they run on it and on every newer distribution.
+# Then starts the AppImage and the DEB on a clean Ubuntu 22.04, as AppImageHub does.
+#
+# Nothing is signed or published here. The maintainer downloads the "linux-packages"
+# artifact, checks it against SHA256SUMS, signs it locally and uploads it to the release.
+
+on:
+  push:
+    tags: [ "v*" ]
+  pull_request:
+    paths:
+      - ".github/workflows/linux-packages.yml"
+      - "requirements.txt"
+      - "requirements-build.txt"
+      - "scripts/build_*.sh"
+      - "scripts/lib/**"
+      - "scripts/check_glibc.sh"
+      - "scripts/test_packages_clean.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Ubuntu 22.04's glibc. No bundled binary may need a newer one.
+  MAX_GLIBC: "2.35"
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+  # Static runtime: needs neither libfuse2 nor the system's glibc. Signed by the
+  # type2-runtime project (key 570C77ACEA40C0F1B758902CBF96CCA56490F695).
+  APPIMAGE_RUNTIME_URL: https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+  APPIMAGE_RUNTIME_SHA256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install system packages
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        sudo rm -f /var/lib/man-db/auto-update
+        sudo apt-get update
+        # The Qt xcb plugin's libraries: PyInstaller bundles them from here, built for 22.04.
+        sudo apt-get install -y --no-install-recommends \
+          fakeroot zstd binutils \
+          libglib2.0-0 libsqlite3-0 libpulse0 libreadline8 \
+          libegl1 libgl1 libfontconfig1 libdbus-1-3 \
+          libxkbcommon0 libxkbcommon-x11-0 libxcb1 libxcb-xinerama0 libxcb-icccm4 \
+          libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+          libxcb-xfixes0 libxcb-shape0 libxcb-cursor0
+
+    - name: Install Python packages
+      run: |
+        python -m venv venv
+        venv/bin/python -m pip install --upgrade pip
+        venv/bin/python -m pip install -r requirements-build.txt
+
+    - name: Version matches the tag
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        source scripts/lib/build_common.sh
+        version="$(get_version)"
+        echo "App version: $version, tag: $GITHUB_REF_NAME"
+        test "v$version" = "$GITHUB_REF_NAME"
+
+    - name: Download pinned AppImage tools
+      run: |
+        mkdir -p "$RUNNER_TEMP/appimage"
+        cd "$RUNNER_TEMP/appimage"
+        curl -fsSL --retry 3 -o appimagetool "$APPIMAGETOOL_URL"
+        curl -fsSL --retry 3 -o runtime-x86_64 "$APPIMAGE_RUNTIME_URL"
+        echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c
+        echo "$APPIMAGE_RUNTIME_SHA256  runtime-x86_64" | sha256sum -c
+        chmod +x appimagetool
+
+    - name: Build the binary
+      run: bash scripts/build_binary.sh
+
+    - name: Check the bundle
+      run: |
+        # PyInstaller skips Qt's plugins (and the app can't start) if PyQt6 failed to load at build time
+        for f in PyQt6/Qt6/plugins/platforms/libqxcb.so PyQt6/Qt6/plugins/platforms/libqwayland.so; do
+          test -f "dist/dotghostboard-app/_internal/$f" || { echo "::error::missing $f"; exit 1; }
+        done
+        ls dist/dotghostboard-app/_internal/python3.*/lib-dynload/_sqlite3*.so
+
+    - name: Check glibc compatibility
+      run: bash scripts/check_glibc.sh dist/dotghostboard-app "$MAX_GLIBC"
+
+    - name: Build the packages
+      env:
+        APPIMAGE_EXTRACT_AND_RUN: "1"  # no FUSE on the runner
+        APPIMAGETOOL: ${{ runner.temp }}/appimage/appimagetool
+        APPIMAGE_RUNTIME: ${{ runner.temp }}/appimage/runtime-x86_64
+      run: |
+        bash scripts/build_deb.sh
+        bash scripts/build_tarball.sh
+        bash scripts/build_arch.sh
+        bash scripts/build_appimage.sh
+
+    - name: Check the packages
+      run: |
+        source scripts/lib/build_common.sh
+        version="$(get_version)"
+        appimage="DotGhostBoard-${version}-x86_64.AppImage"
+        files=(
+          "dotghostboard_${version}_amd64.deb"
+          "dotghostboard_${version}_amd64.tar.gz"
+          "dotghostboard-${version}-1-x86_64.pkg.tar.zst"
+          "$appimage"
+        )
+        ls -l "${files[@]}"
+        dpkg-deb --info "dotghostboard_${version}_amd64.deb"
+        # The static runtime links no libraries; the old one needed libc and libfuse2.
+        if readelf -d "$appimage" 2>/dev/null | grep -q NEEDED; then
+          echo "::error::$appimage uses a dynamically linked runtime"
+          exit 1
+        fi
+        sha256sum "${files[@]}" > SHA256SUMS
+        cat SHA256SUMS
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: linux-packages
+        if-no-files-found: error
+        retention-days: 30
+        path: |
+          dotghostboard_*_amd64.deb
+          dotghostboard_*_amd64.tar.gz
+          dotghostboard-*-x86_64.pkg.tar.zst
+          DotGhostBoard-*-x86_64.AppImage
+          SHA256SUMS
+
+  clean-ubuntu:
+    name: Start on a clean Ubuntu 22.04 (${{ matrix.package }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ appimage, deb ]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: linux-packages
+        path: packages
+
+    - name: Check the checksums
+      working-directory: packages
+      run: sha256sum -c SHA256SUMS
+
+    - name: Start the package
+      run: |
+        case "${{ matrix.package }}" in
+          appimage) file=$(ls packages/DotGhostBoard-*-x86_64.AppImage) ;;
+          deb)      file=$(ls packages/dotghostboard_*_amd64.deb) ;;
+        esac
+        bash scripts/test_packages_clean.sh "${{ matrix.package }}" "$file"
