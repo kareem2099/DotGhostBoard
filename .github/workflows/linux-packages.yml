@@ -97,7 +97,8 @@ jobs:
         done
         ls dist/dotghostboard-app/_internal/python3.*/lib-dynload/_sqlite3*.so
         # 2FA "Scan QR" needs the QR decoder
-        ls dist/dotghostboard-app/_internal/zxingcpp*.so
+        # (zxing-cpp 3.x is a package: zxingcpp/zxingcpp.abi3.so)
+        ls dist/dotghostboard-app/_internal/zxingcpp/zxingcpp*.so
         # "Receive from phone" reads the phone's QR codes with the webcam
         ls dist/dotghostboard-app/_internal/PyQt6/Qt6/plugins/multimedia/
         # The updater verifies releases with this key; without it every update fails

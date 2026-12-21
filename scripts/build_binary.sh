@@ -49,6 +49,7 @@ echo "🚀 Compiling with PyInstaller..."
     --hidden-import "PyQt6.QtDBus" \
     --hidden-import "PyQt6.QtMultimedia" \
     --hidden-import "PyQt6.QtMultimediaWidgets" \
+    --hidden-import "zxingcpp" \
     --hidden-import "cryptography" \
     --collect-all "cryptography" \
     --name dotghostboard-app \
