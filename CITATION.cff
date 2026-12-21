@@ -5,7 +5,7 @@ authors:
   - alias: "FreeRave"
     family-names: "Kareem"
 
-title: "DotGhostBoard: Advanced encrypted clipboard manager for Linux"
+title: "DotGhostBoard: Clipboard, Vault & 2FA for Linux"
 version: 2.2.0
 date-released: 2026-12-21
 

@@ -234,7 +234,7 @@ def enable_autostart(
 Type=Application
 Name=DotGhostBoard
 GenericName=Clipboard Manager
-Comment=Advanced clipboard manager — DotSuite
+Comment=Clipboard, Vault & 2FA — DotSuite
 Exec={exec_cmd}
 Icon={icon_path}
 Categories=Utility;
