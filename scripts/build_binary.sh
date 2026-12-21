@@ -44,8 +44,11 @@ echo "🚀 Compiling with PyInstaller..."
     --add-data "data/icons:data/icons" \
     --add-data "data/assets/sounds:data/assets/sounds" \
     --add-data "ui/ghost.qss:ui" \
+    --add-data "data/keys:data/keys" \
     --hidden-import "PyQt6.sip" \
     --hidden-import "PyQt6.QtDBus" \
+    --hidden-import "PyQt6.QtMultimedia" \
+    --hidden-import "PyQt6.QtMultimediaWidgets" \
     --hidden-import "cryptography" \
     --collect-all "cryptography" \
     --name dotghostboard-app \

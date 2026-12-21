@@ -3,8 +3,8 @@
 import os
 import sys
 
-APP_VERSION = "v2.1.5"
-APP_CODENAME = "Leviathan"
+APP_VERSION = "v2.2.0"
+APP_CODENAME = "Sentinel"
 
 GITHUB_REPO = "kareem2099/DotGhostBoard"
 GITHUB_API_LATEST_RELEASE = (

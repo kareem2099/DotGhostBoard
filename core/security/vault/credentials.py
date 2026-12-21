@@ -79,6 +79,21 @@ class VaultCredentials:
             self.write(dek, kek, {"version": 2, "mode": "shared"})
         return dek
 
+    def opens(self, password, dek) -> bool:
+        """True if *password* unwraps exactly *dek*. Never writes anything."""
+        if not self.independent and not crypto.verify_password(password):
+            return False
+        wrapped = self.repo.get_metadata("wrapped_dek")
+        if wrapped is None:
+            return False
+        try:
+            candidate = base64.urlsafe_b64decode(
+                crypto.decrypt(wrapped, self.key_for_password(password),
+                               self.aad(self.config())).encode("ascii"))
+        except Exception:  # noqa: BLE001 - wrong password or damaged key: no match
+            return False
+        return hmac.compare_digest(candidate, bytes(dek))
+
     def write(self, dek, kek, config):
         wrapped = crypto.encrypt(
             base64.urlsafe_b64encode(dek).decode("ascii"),

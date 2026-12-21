@@ -81,6 +81,14 @@ class SecretDetector:
             ),
             1.0,
         ),
+        # 2FA secrets (authenticator setup links, Google transfer codes)
+        (
+            "otp_secret_uri",
+            re.compile(
+                r"(?i)\botpauth(?:-migration)?://\S*?[?&](?:secret|data)=\S"
+            ),
+            1.0,
+        ),
         # GitHub Tokens
         (
             "github_token",

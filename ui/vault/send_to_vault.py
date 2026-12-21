@@ -13,6 +13,7 @@ import logging
 from typing import TYPE_CHECKING, Optional
 
 from core.security.detector import SecretDetector
+from core.security.totp import looks_like_otpauth
 from core import storage
 from ui.widgets.secret_toast import SecretDetectedToast
 from ui.vault.history_protection import remove_vault_history
@@ -286,11 +287,7 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
                     abs_timer[0].stop()
                 except Exception:
                     pass
-            cat = _guess_category(cand)
-            added_id = dashboard.vault_panel._prompt_add_secret(
-                prefill_secret=cand,
-                prefill_category=cat,
-            )
+            added_id = _save_to_vault(cand)
             if added_id is not None:
                 handled.pop(cand_hash, None)
                 _scrub_candidate()
@@ -355,6 +352,15 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
             "🛡️ Secret / Password detected — not saved to public board"
         )
 
+    def _save_to_vault(text: str):
+        """Open the right Vault dialog; return a truthy value if saved."""
+        if looks_like_otpauth(text):
+            return dashboard.vault_panel._prompt_add_otp(prefill_text=text) or None
+        return dashboard.vault_panel._prompt_add_secret(
+            prefill_secret=text,
+            prefill_category=_guess_category(text),
+        )
+
     def _guess_category(text: str) -> str:
         match = detector.analyze(text)
         if not match:
@@ -403,11 +409,7 @@ def attach_send_to_vault(dashboard: Dashboard) -> None:
         if not plaintext:
             return
 
-        cat = _guess_category(plaintext)
-        added_id = dashboard.vault_panel._prompt_add_secret(
-            prefill_secret=plaintext,
-            prefill_category=cat,
-        )
+        added_id = _save_to_vault(plaintext)
 
         if added_id is not None:
             # Physical SQLite erasure from public history

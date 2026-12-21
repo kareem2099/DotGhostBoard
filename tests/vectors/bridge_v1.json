@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "description": "DGBQ1 QR bridge vectors shared by DotGhostBoard for Linux and Android. See docs/mobile/qr-bridge.md. 'plain_hex' is the zlib stream that was sealed; senders may compress differently, so compare decrypted JSON, and compare 'blob_hex' only when sealing this exact 'plain_hex'.",
+  "transfer": {
+    "code": "K7QM4-ZP9XT",
+    "id": "1a2b3c4d",
+    "now": 1766000030,
+    "salt_hex": "000102030405060708090a0b0c0d0e0f",
+    "nonce_hex": "6465666768696a6b6c6d6e6f",
+    "plain_hex": "78da954f4d4ec24014be4af3160d2645daa2109a340623968542b4460d8498a17dd0896da799990a8690b831f1005e84dbc0d69338b62188890b6633efcd7cbf0b7801c73220e04824866a6e361a66710c9870968003314df33918402526029ce102249531aa1f8fca6e3ed62acf842326b6d96a1d295ca094a68cbf2a803d21ea41a092976a653223b98c9c5a4daab156d29d1dfbac44ba5e6770e1f5ceefbd8e4e85c891bb255427b112a6324a5cbfdbb6f4904ea9146e43cf905316ba7553b94554c8c27d383200e719e5289e88b24ff3385e1abbf4be449268952949901f94bb203a056f9bb8dfb31fdb832bfffab6bcfb3dffc13bb9bbecdf6c1b14a47f0a9cee0ae898062c5478f1833fa48e528af2f171c092fd2e191162c678f8bb5094a712b9ad7dbd7d6a9bf7f56af3b15eed79018b430bfe38826ddacdaa6955eb162c47cb6f1e30c19e",
+    "blob_hex": "000102030405060708090a0b0c0d0e0f6465666768696a6b6c6d6e6f5e20dca680e0494fd35378c671a9be1eab3c4f3d9154ab4986599725db7d9e1bd7a66739e9358fd6885f6c5533552c32f00824ff715d01c3d3fc84cb6ca544f54a728edfba6fa3fbe1da339024e6b6cea2ad16faa1682c69ba6468a7b3724a32798f44260b72b42eebabd9407041210b31690fed4573b1aeee8c69eb6fc7d27cb8269bbb82f83bd0f4fe426cb49916e152ed34d2d60b8b6a3d9318c32d3d57a4524533deab4bdeacdb8b4173583e064cf415ac096cceabf94628aa3c3bd13ee39a2b04350ca5ee95609a20437d0f1f987640cd031f917b32316eabe0b76bc2e26bee763fed0cc8b4f6a0cc52de3b227abd9eb9ff6542b2361c8291941931498d1a5010c4053946bfa532937a23ac59a846630affc0b1898e834106fabf051603e136625fd9686d6a28869a72e87a022e9717fa71f45283f6c2b1993e5284ace1621f6b9aa251841957b0061b071ab15f3369959ae2625a5fa5",
+    "parts": [
+      "DGBQ1:1a2b3c4d:1/1:AAECAwQFBgcICQoLDA0OD2RlZmdoaWprbG1ub14g3KaA4ElP01N4xnGpvh6rPE89kVSrSYZZlyXbfZ4b16ZnOek1j9aIX2xVM1UsMvAIJP9xXQHD0_yEy2ylRPVKco7fum-j--HaM5Ak5rbOoq0W-qFoLGm6ZGins3JKMnmPRCYLcrQu66vZQHBBIQsxaQ_tRXOxru6Maetvx9J8uCabu4L4O9D0_kJstJkW4VLtNNLWC4tqPZMYwy09V6RSRTPeq0verNuLQXNYPgZM9BWsCWzOq_lGKKo8O9E-45orBDUMpe6VYJogQ30PH5h2QM0DH5F7MjFuq-C3a8Lia-52P-0MyLT2oMxS3jsier2euf9lQrI2HIKRlBkxSY0aUBDEBTlGv6Uyk3ojrFmoRmMK_8CxiY6DQQb6vwUWA-E2Yl_ZaG1qKIaacuh6Ai6XF_px9FKD9sKxmT5ShKzhYh9rmqJRhBlXsAYbBxqxXzNplZriYlpfpQ"
+    ],
+    "items": [
+      {
+        "title": "GitHub (kareem2099)",
+        "category": "2fa",
+        "secret": "otpauth://totp/GitHub:kareem2099?secret=GEZDGNBVGE&issuer=GitHub&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Steam (gamer)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Steam:gamer?secret=ON2XAZLSMR2XAZLSONSWG4TFOQ&issuer=Steam&algorithm=SHA1&digits=5&period=30&encoder=steam",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "github.com",
+        "category": "password",
+        "secret": "hunter2 — مرور",
+        "history": [
+          "old1"
+        ],
+        "expires_at": "2027-01-31"
+      }
+    ]
+  },
+  "wrong_codes": [
+    "K7QM4-ZP9XU",
+    "AAAAA-AAAAA"
+  ],
+  "invalid_codes": [
+    "K7QM4",
+    "K7QM4-ZP9X1",
+    "K7QM4-ZP9XTT",
+    ""
+  ],
+  "invalid_parts": [
+    "DGBQ1:1a2b3c4d:0/2:AAAA",
+    "DGBQ1:1a2b3c4d:3/2:AAAA",
+    "DGBQ1:1A2B3C4D:1/2:AAAA",
+    "DGBQ2:1a2b3c4d:1/2:AAAA",
+    "DGBQ1:1a2b3c4d:1/65:AAAA",
+    "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP"
+  ],
+  "multipart": {
+    "code": "ABCDE-23456",
+    "id": "00ff00ff",
+    "now": 1766000000,
+    "salt_hex": "00000000000000000000000000000000",
+    "nonce_hex": "000000000000000000000000",
+    "plain_hex": "78dab5d8596bdc3800c0f1af52061a76216c47b28e2410762d5bf2255bf2215fa52c21719b81a4093393d2a5f4bbaf19bb5018fbcd9e27cf618dfe0fb67ed68fcdb7cd0db8dcdcefbbbb63f7d01f5342b6a7d7e5e6f3fee57973b379da7d7dfbbeb9dcec8eddf36173f3f1c7e6b83b3e75fd3779b7ffb6bbefde6ddffdf176e8f6db7fbaef77cfaf4fdd5ff72fcf7ff667dcf7637e79d9ffd7ff147ebeeb3f3874fd1f1dfbb72fc7d7bbb7e3e3cd870fc7fef0c338d07bb8ddde9c467a8fb6bf8df5f770dead6e0ac7280d0362b9258d5a92c4612e6c1f397e9c67985eec0e87b76e7ffbdb7017774ffd0c76c7c7e7dbdcb7c1c5c3eecbee78b82517afdd7ef7f2706b6dfb693dee0ec7d3343f7ebadc74df5f77fbeef0ef5d3fcfaf6f4f4f3f2fcf83c1100c160806a760301ddc0a1928af2a6963415fd69e223ca649e4475e5366d287e7c1609d603804c30582e129184e070752d19898da18a8bd5c26ad304151faa86d6d9686d43d0f86eb045b43b0b540b0750ab6a683511429010b566823bcd2e2ca6a75aa5482fd54360db1cf83ad7582d1108c160846a760341d9c952292594314e688c3c46d60e61816a48155e2da28791e8cd609c643305e20189f82f17430c7d881892934669562068ad248174b2e1c64aa587ae7c1789d603204930582c929984c07c3b47298e65027aed36ad45fc75658e63a47a1cebc144e04937582e9104c1708a6a7603a1d6c076dd158590b19b21551ad6a0c4521afbc12065948d2f360ba4ef0d5107cb540f0d529f86a3a9821533a71146ac72938e14ec2ad2870daaa86586357d6e7c157eb045f0fc1d70b045f9f82afa7833d9a90b030bc0e24c74958c5559d170c519f13c7654c9c075faf048f915a60096b81015b60465b253628717892965682bddcf85e5e14d46221d2b8cc4531818fb5b8f5cb5b8b806b14d70cb9522e4a0b56b22965a0531e7b2613fdba64648b7ce81b3c51bd92b9c0882eb084bac0c02e30e32e968722ac531c902a2571c3338375e18a386a29f7623155bd12bcc0282fb004bdc0602f30832f815c1d72245c4cf3b686c2b5515bcb2ca08a518ff9c144f54afa0223bfc012fe0203c0c08cc07c668938c8235127562ab1a39597e1fec62d70bf64e37aeaba5e8960603418580261605018986198e5564d64c18c5a0922302b935097dc1322ca6d19b270c29d60258781116260098981816260c662711678b54eb5f17d1e988651e3f9856b5ce9d8a26ce289850bac8431306a0c2cc13130780ccc808cabd4636589100c2d4dfcaa656d52647683e3ccf75030f5d8bc92c8c04832b084c9c0803230a3b28ae6455548cb2f958d92524ae24295c62aeaaf733ff1cb89ea955806469781256006069981199a954991e788082f6bc3c8704a7b8c0726a95c61eabae01316052bd90c8e36834bd80c0e36833336c3ca0dfbbadca4a9142aaf58805abb899a4c8441a3949ad82759c96670b4195cc26670b0199cb199b2dd8ab2288b24aba2208e6bee205610d2dfcd92287527562eb8d67ed8af0db14576c4c62db1199b35495cdb4e50b49e55b5b576c2327650e3f66b571218584ded89ad643338da0c2e613338d80cced84c561806506b1644dc2e90493193bc96a8d27e928876e26e0697b0d9a79fff03a4d3a6d5",
+    "blob_hex": "0000000000000000000000000000000000000000000000000000000081c891a9d9d031b026893e3dd0484316148d6fcfd3fb2bd25457ec1f876406061e443e455cd91d444f06ab271e4637accb41fa297624dd71d2ef6daed50902ad5960e48f3d2706f9afd3151fa2f610710c6784f7a80b7b02033a7c4844e77a9f6f1c1b00dde05b46b9766b6a31af7e4f524bc459cd23f4b4031f9cb588278b90a826b0bf833909cd1ca5743a818b81bab41b427b40cdf9bf90a0596b87f1cc9513c0d6725293ff03c651e1a4e61e8f191e9bf5ddcda11148b5adc6b3e7c0d76bc829d0d0d85dd83ccfd60ea000fb3dc3b2eeeb9291e9f401702863b96948f709037538fb95f28f7ac8d3cecded37e62b2757959c083d67ae47dd59576e99efd7d8d68a597f4bb8e3cd28f13123ad79300807052b4fc8f4e3b62a52c30b8bad543bd4a7ddb284d6c40e45720b48175da7b8bbec233173850ad2a6c7c2068f34dd71bdd35ff7f8c22d5be1fbeb74ed0fc9a36165ea43165fd5698c9cb03a233146c74859befb2f7b9d822a3884860fa682bd8a2f1a15ba906971d99e782cfccf68dc45cfb02b04b35e2f8003dd58c943b024959d10af7ce4206b3e27d000041f1f377a85c65b96c5247aa744c235714040a04a2651045f6e32eb275f4c8976e1cdb4e9cbae74f53332ff71eac0bbf9fbb06e1e97599415637983c9f478e69def8843c2dd3ebcdb36583da0b2e55e6d61214546ae234709ae245ab3cc909798c89c7aec34fd8cb8839d1c97b3dfb5541f1201d784ac2735f0128dd745b9aa64b80a12494c152952d3522b105751eb15d9eff53ac6864a78ca75aa307bcfac268f876f7db6f50bccf8b9e2a01cb947babfa5c0378245b2177d1849fb623f01f0a82322479e8aa4644cb2effbd9383c862c70c1451cbaa6fa7d43570048666fe36896b30c77297fc618f2b721c6f5fbff366425107d70d3e2486056fe2aa1dd742c2695b95ac04a8279533cefb0cd8fa2873d48e96af7dd6d09c36b4a755f2e6f11f55d8693effddfb9c56b37471ea6f4460f6ff1058e76d60cf7c3f6be7d1d4e5ec36e1b63e3568cc3a41c450d2d4a91849071a7a16e22b5a4e83dfbb4c63b47a2ae060b23cf149b23f06806eef774e6bcf4bdc790806dbe213d98b003c907d3940cfbc4165cfa3c59cc21f1c6b04ce5e124d8f42d36329b972dbd5134e5d3c262f154b6170040c0d3be668fa708243386cc4f5b9f09fdf7118e45e1b7d4326684a05276102bc308e3e0e75328e3e65de7c2f0db89a6d42ef295a9f445325ab9bd49f39f993f8b0b4da2032a1203343379c19b24d65dfb7d254eda9605970cdab7ff6505788b6dc56a36c274ccb1910f1d6433492174aa5cded3836ec2ac6a41cbf10da136508ef271f3c296a5c4e00504a419ab882e1359076b0bde896c904b545a6cc5999795d49b57c045c4910f3a61007b11ea75fb8bb6d438816f8d6c9fb62722ad237381e14aec75b5f83dc86f69dfb73bb157ec5d7c1b48a8eca99040965352e41f10efaa8b4aceaefa8c018ccefa38204e6fdf633fe0947072934b6f0b6d1602a54731ca50d4ce19c694b915545537eb00765bc7bb8a3a67db43fe976801e47d503d01e64e7eb5bf7649b1f6280d9256fb94c357808024a47d40f6067be600811bc4565f866d9664f5fcc0ef7e0d9dcf6da0def61f1c93022cde136248b2f6dc13822b1091666cf939e9aa56811929f36a",
+    "parts": [
+      "DGBQ1:00ff00ff:1/3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIHIkanZ0DGwJok-PdBIQxYUjW_P0_sr0lRX7B-HZAYGHkQ-RVzZHURPBqsnHkY3rMtB-il2JN1x0u9trtUJAq1ZYOSPPScG-a_TFR-i9hBxDGeE96gLewIDOnxIROd6n28cGwDd4FtGuXZrajGvfk9SS8RZzSP0tAMfnLWIJ4uQqCawv4M5Cc0cpXQ6gYuBurQbQntAzfm_kKBZa4fxzJUTwNZyUpP_A8ZR4aTmHo8ZHpv13c2hEUi1rcaz58DXa8gp0NDYXdg8z9YOoAD7PcOy7uuSken0AXAoY7lpSPcJA3U4-5Xyj3rI087N7TfmKydXlZwIPWeuR91ZV26Z79fY1opZf0u4480o8TEjrXkwCAcFK0_I9OO2KlLDC4utVDvUp92yhNbEDkVyC0gXXae4u-wjMXOFCtKmx8IGjzTdcb3TX_f4wi1b4fvrdO0PyaNhZepDFl_VaYycsDojMUbHSFm--y97nYIqOISGD6aCvYovGhW6kGlx2Z54LPzPaNxFz7ArBLNeL4AD3VjJQ7AklZ0Qr3zkIGs-J9AABB8fN3qFxluWxSR6p0TCNXFAQKBKJlEEX24y6ydfTIl24c206cuudPUzMv9x6sC7-fuwbh6XWZQVY3mDyfR45p3viEPC3T682zZYPaCy5V5tYSFFRq4jRwmuJFqzzJCXmMiceuw0_Yy4g50cl7PftVQfEgHXhKwnNfASjddFuapkuAoSSUwVKVLTUisQV1HrFdnv9TrGhkp4ynWqMHvP",
+      "DGBQ1:00ff00ff:2/3:rCaPh299tvULzPi54qAcuUe6v6XAN4JFshd9GEn7Yj8B8KgjIkeeiqRkTLLv-9k4PIYscMFFHLqm-n1DVwBIZm_jaJazDHcpf8YY8rchxvX7_zZkJRB9cNPiSGBW_iqh3XQsJpW5WsBKgnlTPO-wzY-ihz1I6Wr33W0Jw2tKdV8ubxH1XYaT7_3fucVrN0cepvRGD2_xBY521gz3w_a-fR1OXsNuG2PjVozDpBxFDS1KkYSQcaehbiK1pOg9-7TGO0eirgYLI88UmyPwaAbu93TmvPS9x5CAbb4hPZiwA8kH05QM-8QWXPo8Wcwh8cawTOXhJNj0LTYym5ctvVE05dPCYvFUthcAQMDTvmaPpwgkM4bMT1ufCf33EY5F4bfUMmaEoFJ2ECvDCOPg51Mo4-Zd58Lw24mm1C7ylan0RTJaub1J85-ZP4sLTaIDKhIDNDN5wZsk1l37fSVO2pYFlwzat_9lBXiLbcVqNsJ0zLGRDx1kM0khdKpc3tODbsKsakHL8Q2hNlCO8nHzwpalxOAFBKQZq4guE1kHawveiWyQS1RabMWZl5XUm1fARcSRDzphAHsR6nX7i7bUOIFvjWyfticirSNzgeFK7HW1-D3Ib2nftzuxV-xdfBtIqOypkECWU1LkHxDvqotKzq76jAGMzvo4IE5v32M_4JRwcpNLbwttFgKlRzHKUNTOGcaUuRVUVTfrAHZbx7uKOmfbQ_6XaAHkfVA9AeZOfrW_dkmx9igNklb7lMNXgIAkpH1A9gZ75gCBG8RWX4ZtlmT1_MDvfg2dz22g",
+      "DGBQ1:00ff00ff:3/3:3vYfHJMCLN4TYkiy9twTgisQkWZs-TnpqlaBGSnzag"
+    ],
+    "items": [
+      {
+        "title": "Service 0 (user0@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%200:user0%40example.com?secret=PYTCUOP2I63DV7KZ6NMJSFAH4CHMSR57&issuer=Service%200&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 1 (user1@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%201:user1%40example.com?secret=ZFLIOGWV7Y32HLXGO6EM7NKHKGYVRLH2&issuer=Service%201&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 2 (user2@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%202:user2%40example.com?secret=ILO7M6UXUU2PGSLNZFUITVH4ZZABQJ7D&issuer=Service%202&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 3 (user3@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%203:user3%40example.com?secret=4KKOF2TBTPUFGV3EO3ZPQOON5HQLYY6A&issuer=Service%203&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 4 (user4@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%204:user4%40example.com?secret=RVFKLRY6O5E4E2NDY2RCUBIQI3V5XUOL&issuer=Service%204&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 5 (user5@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%205:user5%40example.com?secret=E55C2NUTP5BWOBU2FVULD5LEFC4UWMLG&issuer=Service%205&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 6 (user6@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%206:user6%40example.com?secret=2QWCBPE2PNDCZP4PGS3JVSPS4JPRGQ2G&issuer=Service%206&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 7 (user7@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%207:user7%40example.com?secret=AIZTY3RZ2B4AO6OZOYU74JEWGV2IRJ6Q&issuer=Service%207&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 8 (user8@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%208:user8%40example.com?secret=B4UVCMKJPCCTE6ECNE3KICZWX25P5DLX&issuer=Service%208&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 9 (user9@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%209:user9%40example.com?secret=G7N6JTUEXILE5NJWMWXSTB47HE6CDBBF&issuer=Service%209&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 10 (user10@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2010:user10%40example.com?secret=V5U4NCENQV3N5GSUHGSTT73BJ4P5VSFT&issuer=Service%2010&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 11 (user11@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2011:user11%40example.com?secret=QEFV32WLYVLIPQEMGURFXUOULZ4H2HU5&issuer=Service%2011&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 12 (user12@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2012:user12%40example.com?secret=BSJFJXQ5I6WQ6MYERU5PTDFMKZ7EGMF5&issuer=Service%2012&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 13 (user13@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2013:user13%40example.com?secret=F4DPJE4FD57SZX2FDA4ZXLRI7OB7GBHI&issuer=Service%2013&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 14 (user14@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2014:user14%40example.com?secret=HB3FMISKFXN3QL5CPOGR55P5F52PN5XT&issuer=Service%2014&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 15 (user15@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2015:user15%40example.com?secret=3DWYK32R73N462RVNJPVEGFFKSALJBJL&issuer=Service%2015&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 16 (user16@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2016:user16%40example.com?secret=MRIGXPQPUHHEIUYB7UGHTDUDLCAFVYMF&issuer=Service%2016&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 17 (user17@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2017:user17%40example.com?secret=EOQGBVV442J3P6HWZBZNTRAY5MRHG4I2&issuer=Service%2017&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 18 (user18@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2018:user18%40example.com?secret=W7STWTL3HVOA4NVLL6D2OQMOKXN3HNHV&issuer=Service%2018&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 19 (user19@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2019:user19%40example.com?secret=VNTSS46FGRZJKUE77IZTIUNWDFUXXTEX&issuer=Service%2019&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 20 (user20@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2020:user20%40example.com?secret=5ODJXTESUQQLFOSWBI4ZAYKYRFJIYOOO&issuer=Service%2020&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 21 (user21@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2021:user21%40example.com?secret=OADW7BKRKLBWKIMMXEC4BT66LCANKQDT&issuer=Service%2021&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 22 (user22@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2022:user22%40example.com?secret=YNMXACITZG3WZXPCJVMC4YDGFFNIU2WD&issuer=Service%2022&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      },
+      {
+        "title": "Service 23 (user23@example.com)",
+        "category": "2fa",
+        "secret": "otpauth://totp/Service%2023:user23%40example.com?secret=LW52I2PPBIKEAT4UQ5BLEXL4WPHNNFZV&issuer=Service%2023&algorithm=SHA1&digits=6&period=30",
+        "history": [],
+        "expires_at": null
+      }
+    ]
+  }
+}

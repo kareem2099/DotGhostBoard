@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
+import time
 from typing import Optional
 
 from PyQt6.QtCore import QMimeData, QObject, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QApplication
 
 from core.constants import VAULT_IDLE_TIMEOUT_SECONDS
+from core.security.totp import VAULT_CATEGORY, code_for, seconds_left, to_otpauth
 from core.security.vault import (
     VaultLockedError,
     VaultService,
@@ -65,6 +68,8 @@ class VaultController(QObject):
             self._on_clipboard_scrub_timeout
         )
 
+        self._confirmed_until = 0.0
+        self._confirm_failures = 0
         self._idle_timer = QTimer(self)
         self._idle_timer.setSingleShot(True)
         self._idle_timer.timeout.connect(self.lock)
@@ -126,12 +131,42 @@ class VaultController(QObject):
         (if wipe_clipboard=True), and notify UI.
         """
         self._idle_timer.stop()
+        self._confirmed_until = 0.0
+        self._confirm_failures = 0
         if wipe_clipboard:
             self._clipboard_scrub_timer.stop()
             self._on_clipboard_scrub_timeout()
         self._service.lock()
         self.vault_locked.emit()
         self.status_message.emit("🔒 The Vault locked")
+
+    # ── Password check before revealing 2FA secrets ──
+
+    CONFIRM_GRACE_SECONDS = 120
+    CONFIRM_MAX_FAILURES = 3
+
+    def recently_confirmed(self) -> bool:
+        return self.is_unlocked and time.monotonic() < self._confirmed_until
+
+    def confirm_password(self, password: str) -> bool:
+        """Check the Vault password again. Three wrong tries lock the Vault."""
+        if not self.is_unlocked:
+            return False
+        if self._service.confirm_password(password):
+            self._confirm_failures = 0
+            self._confirmed_until = time.monotonic() + self.CONFIRM_GRACE_SECONDS
+            self.touch()
+            return True
+        self._confirm_failures += 1
+        if self._confirm_failures >= self.CONFIRM_MAX_FAILURES:
+            logger.warning("Vault locked after %s wrong password checks",
+                           self._confirm_failures)
+            self.lock()
+        return False
+
+    @property
+    def confirm_tries_left(self) -> int:
+        return max(0, self.CONFIRM_MAX_FAILURES - self._confirm_failures)
 
     def add_secret(
         self,
@@ -425,6 +460,190 @@ class VaultController(QObject):
             )
             return True
         return False
+
+    # ── 2FA accounts ──
+
+    def list_otp(self, search_query: str = "") -> list:
+        """2FA accounts (empty while locked)."""
+        if not self.is_unlocked:
+            return []
+        try:
+            return self._service.authenticator.search(search_query)
+        except Exception as exc:
+            logger.error("Failed to load 2FA accounts: %s", exc)
+            self.status_message.emit("⚠ Couldn't read your 2FA accounts.")
+            return []
+
+    def get_otp(self, item_id: int):
+        if not self.is_unlocked:
+            return None
+        return self._service.authenticator.get(item_id)
+
+    def copy_code_text(self, code: str, label: str, clear_after: int) -> bool:
+        """Copy a one-time code without history capture; clear it later."""
+        if not self.copy_text(code, auto_clear_seconds=max(5, clear_after)):
+            return False
+        self.status_message.emit(
+            f"{label} code copied (clears in {max(5, clear_after)} s) ✓"
+        )
+        return True
+
+    def copy_otp_code(self, item_id: int) -> bool:
+        """Copy the current TOTP code.
+
+        The clipboard is cleared once the code stops being accepted: the rest
+        of this period plus one more, the usual server allowance for drift.
+        """
+        account = self.get_otp(item_id)
+        if account is None:
+            self.status_message.emit("⚠ Vault is locked — unlock first to copy.")
+            return False
+        if account.kind != "totp":
+            code = self.next_hotp_code(item_id)
+            return bool(code) and self.copy_code_text(code, account.title, 30)
+        clear_after = math.ceil(seconds_left(account)) + account.period
+        return self.copy_code_text(code_for(account), account.title, clear_after)
+
+    def next_hotp_code(self, item_id: int) -> Optional[str]:
+        try:
+            code = self._service.authenticator.next_hotp(item_id)
+        except Exception as exc:
+            logger.error("Failed to advance HOTP counter id=%s: %s", item_id, exc)
+            code = None
+        if code is None:
+            self.status_message.emit("⚠ Couldn't make the next code.")
+        return code
+
+    def add_otp_accounts(self, accounts):
+        """Save new 2FA accounts, skipping ones already in the Vault."""
+        result = self._service.authenticator.add_many(accounts)
+        if result.added:
+            self.secrets_changed.emit()
+        return result
+
+    def rename_otp(self, item_id: int, issuer: str, account: str) -> bool:
+        ok = self._service.authenticator.rename(item_id, issuer, account)
+        if ok:
+            self.secrets_changed.emit()
+        return ok
+
+    def set_otp_favorite(self, item_id: int, favorite: bool) -> bool:
+        """Pin a 2FA account to the top (or unpin it)."""
+        if not self.is_unlocked:
+            return False
+        ok = self._service.authenticator.set_favorite(item_id, favorite)
+        if ok:
+            self.secrets_changed.emit()
+            self.status_message.emit("⭐ Pinned to the top" if favorite else "Unpinned")
+        return ok
+
+    def otp_candidates(self) -> list:
+        """Saved secrets that look like 2FA keys (empty while locked)."""
+        if not self.is_unlocked:
+            return []
+        try:
+            return self._service.authenticator.candidates()
+        except Exception as exc:
+            logger.error("Failed to scan for 2FA keys: %s", exc)
+            return []
+
+    def convert_otp_candidates(self, pairs) -> int:
+        """Convert (item_id, OtpAccount) pairs in place; return how many."""
+        auth = self._service.authenticator
+        done = sum(1 for item_id, account in pairs if auth.convert(item_id, account))
+        if done:
+            self.secrets_changed.emit()
+        return done
+
+    def dismiss_otp_candidates(self, item_ids) -> None:
+        self._service.authenticator.dismiss(item_ids)
+        self.secrets_changed.emit()
+
+    def otp_favorites(self) -> set[int]:
+        if not self.is_unlocked:
+            return set()
+        try:
+            return self._service.authenticator.favorites()
+        except Exception as exc:
+            logger.error("Failed to read 2FA favorites: %s", exc)
+            return set()
+
+    def otp_coverage(self):
+        """Sites with a password but no 2FA, and 2FA without backup codes."""
+        from core.security.vault.otp_coverage import Coverage
+
+        if not self.is_unlocked:
+            return Coverage()
+        try:
+            return self._service.authenticator.coverage()
+        except Exception as exc:
+            logger.error("Failed to check 2FA coverage: %s", exc)
+            return Coverage()
+
+    def hide_from_coverage(self, keys) -> None:
+        self._service.authenticator.hide_from_coverage(keys)
+        self.secrets_changed.emit()
+
+    def export_otp_accounts(self, file_path: str, password: str) -> int:
+        """Write every 2FA account to an encrypted Aegis file; return the count.
+
+        Callers must have confirmed the Vault password first.
+        """
+        from core.security.otp_export import build_aegis_export, write_private_file
+
+        if not self.is_unlocked:
+            raise PermissionError("The Vault is locked.")
+        accounts = self._service.authenticator.accounts()
+        write_private_file(file_path, build_aegis_export(accounts, password))
+        for stored in accounts:
+            self.secret_revealed.emit(stored.item_id)
+        self.status_message.emit(
+            f"📤 Exported {len(accounts)} 2FA account"
+            f"{'s' if len(accounts) != 1 else ''} (encrypted) ✓")
+        return len(accounts)
+
+    def bridge_transfer(self):
+        """Seal every 2FA account for the QR bridge to the phone.
+
+        Callers must have confirmed the Vault password first. Returns an
+        ``Outgoing`` with the transfer code and the QR texts.
+        """
+        from core.security.qr_bridge import BridgeItem, build_transfer
+
+        if not self.is_unlocked:
+            raise PermissionError("The Vault is locked.")
+        accounts = self._service.authenticator.accounts()
+        items = [BridgeItem(title=stored.title, category=VAULT_CATEGORY,
+                            secret=to_otpauth(stored.account))
+                 for stored in accounts]
+        outgoing = build_transfer(items, sender="linux")
+        for stored in accounts:
+            self.secret_revealed.emit(stored.item_id)
+        return outgoing
+
+    def import_bridge_items(self, items) -> dict[str, int]:
+        """Add items received over the QR bridge, skipping duplicates."""
+        from core.security.vault.backup import merge_items
+
+        if not self.is_unlocked:
+            raise VaultLockedError("Vault is locked.")
+        result = merge_items(self._service, [item.to_json() for item in items],
+                             reason="bridge")
+        if result["imported_count"] > 0:
+            self.secrets_changed.emit()
+        self.status_message.emit(
+            f"📲 Received {result['imported_count']} item"
+            f"{'s' if result['imported_count'] != 1 else ''} from your phone"
+            f" ({result['skipped_count']} already here) ✓")
+        return result
+
+    def otp_link(self, item_id: int) -> Optional[str]:
+        """The account's otpauth:// link, for moving it to another app."""
+        account = self.get_otp(item_id)
+        if account is None:
+            return None
+        self.secret_revealed.emit(item_id)
+        return to_otpauth(account)
 
     def get_secret_history(self, item_id: int) -> list[dict]:
         """

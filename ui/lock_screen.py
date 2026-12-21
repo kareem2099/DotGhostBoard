@@ -16,7 +16,6 @@ from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
     QVBoxLayout,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QFrame,
@@ -56,10 +55,13 @@ class LockScreen(QDialog):
             | Qt.WindowType.FramelessWindowHint
         )
         self.setModal(True)
-        self.setFixedSize(420, 290)
 
         self._build_ui()
         self._apply_style()
+        # Height follows the content (setup mode has a second field).
+        self.setFixedWidth(420)
+        self.ensurePolished()
+        self.setFixedHeight(self.sizeHint().height())
 
         # Auto-focus password field after widget is shown
         QTimer.singleShot(80, self.pw_input.setFocus)
@@ -68,8 +70,8 @@ class LockScreen(QDialog):
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(32, 22, 32, 22)
-        root.setSpacing(10)
+        root.setContentsMargins(32, 28, 32, 22)
+        root.setSpacing(0)
 
         # ── Header ──
         title = QLabel("👻  DotGhostBoard")
@@ -114,24 +116,28 @@ class LockScreen(QDialog):
         self.submit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.submit_btn.clicked.connect(self._on_submit)
 
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
-        btn_row.addWidget(self.submit_btn)
-        btn_row.addStretch()
-
-        # ── Assemble ──
+        # ── Assemble ──  (explicit gaps: header, field, actions)
         root.addWidget(title)
+        root.addSpacing(4)
         root.addWidget(subtitle)
+        root.addSpacing(16)
         root.addWidget(divider)
+        root.addSpacing(18)
         root.addWidget(self.pw_input)
-        root.addWidget(self.confirm_input)
-        root.addWidget(self.error_lbl)
-        root.addStretch()
-        root.addLayout(btn_row)
+        if self._setup:
+            root.addSpacing(10)
+            root.addWidget(self.confirm_input)
+        root.addSpacing(6)
+        root.addWidget(self.error_lbl)      # keeps its slot, so nothing jumps
+        root.addSpacing(10)
+        root.addWidget(self.submit_btn)
         if not self._setup:
+            root.addSpacing(10)
             recovery_btn = QPushButton("Restore from backup…")
+            recovery_btn.setObjectName("LockLinkBtn")
+            recovery_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             recovery_btn.clicked.connect(self._open_recovery)
-            root.addWidget(recovery_btn)
+            root.addWidget(recovery_btn, 0, Qt.AlignmentFlag.AlignHCenter)
 
     def _open_recovery(self):
         from ui.vault.recovery_dialog import RecoveryDialog

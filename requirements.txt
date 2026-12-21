@@ -6,3 +6,4 @@ packaging
 zeroconf
 requests
 qrcode>=8.2
+zxing-cpp>=3.2

@@ -32,6 +32,9 @@ class DashboardTrayManager(QObject):
     lock_requested = pyqtSignal()
     unlock_requested = pyqtSignal()
     quit_requested = pyqtSignal()
+    open_2fa_requested = pyqtSignal()
+
+    TRAY_OTP_LIMIT = 10
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -40,6 +43,9 @@ class DashboardTrayManager(QObject):
         self.tray: QSystemTrayIcon | None = None
         self._menu: QMenu | None = None
         self._actions: list[QAction] = []
+        self._otp_list = None
+        self._otp_copy = None
+        self._otp_menu: QMenu | None = None
         self._notification_settings = {}
         self._notice_times: dict[str, float] = {}
         self._notification_generation = 0
@@ -121,6 +127,40 @@ class DashboardTrayManager(QObject):
                 delay = min(500 * self._tray_retry_count, 3000)
                 QTimer.singleShot(delay, self.ensure_tray_visible)
 
+    def set_otp_source(self, list_fn, copy_fn) -> None:
+        """2FA accounts for the tray's quick-copy submenu."""
+        self._otp_list, self._otp_copy = list_fn, copy_fn
+
+    def _fill_otp_menu(self) -> None:
+        """Build the 2FA submenu each time it opens (codes aren't kept)."""
+        menu = self._otp_menu
+        if menu is None:
+            return
+        menu.clear()
+        try:
+            accounts = self._otp_list() if self._otp_list else []
+        except Exception:
+            accounts = []
+        if not accounts:
+            hint = menu.addAction("Unlock the Vault or add an account")
+            hint.setEnabled(False)
+        for stored in accounts[: self.TRAY_OTP_LIMIT]:
+            icon = "⭐" if getattr(stored, "favorite", False) else "📋"
+            action = menu.addAction(f"{icon}  {stored.title}")
+            action.setToolTip("Copy the current code")
+            action.triggered.connect(
+                lambda _checked=False, i=stored.item_id: self._otp_copy(i)
+            )
+        if len(accounts) > self.TRAY_OTP_LIMIT:
+            more = menu.addAction(
+                f"…{len(accounts) - self.TRAY_OTP_LIMIT} more in the Vault"
+            )
+            more.setEnabled(False)
+        menu.addSeparator()
+        menu.addAction("🔐  Open 2FA in the Vault").triggered.connect(
+            self.open_2fa_requested.emit
+        )
+
     def update_menu_and_tooltip(
         self,
         is_locked: bool,
@@ -180,6 +220,15 @@ class DashboardTrayManager(QObject):
                 )
             menu.addAction(toggle_monitor_action)
             self._actions.append(toggle_monitor_action)
+
+        if not is_locked and self._otp_list is not None:
+            # Filled now, not on aboutToShow: GNOME's AppIndicator reads the
+            # whole menu over D-Bus and never asks Qt to fill a submenu.
+            # The owner rebuilds the menu when Vault accounts change.
+            self._otp_menu = menu.addMenu("🔐 2FA codes")
+            self._fill_otp_menu()
+        else:
+            self._otp_menu = None
 
         if not is_locked:
             settings_action = QAction("⚙ Settings", menu)

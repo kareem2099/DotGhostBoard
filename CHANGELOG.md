@@ -9,6 +9,99 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [2.2.0] — 2026-12-21 — *Sentinel (Built-in Authenticator)*
+
+### Added
+
+- **Built-in authenticator (2FA codes).** The Vault has a new **2FA** tab that works like
+  Google Authenticator or Microsoft Authenticator: each account shows its live code with
+  a countdown ring, turns red in the last 5 seconds and shows the next code. Click a code
+  to copy it: it never enters clipboard history, isn't sent to paired devices, and is
+  cleared from the clipboard once the code stops being valid.
+  - **Add accounts** by scanning the QR code on screen (through the desktop's screenshot
+    tool on Wayland; the capture is wiped right after it's read), pasting a QR image,
+    `otpauth://` link or secret key, opening a QR image, or typing the key. Every source
+    ends on a review list, and accounts already in the Vault are skipped.
+  - **Move from other apps:** Google Authenticator "Transfer accounts" QR codes (several
+    accounts per code), Aegis exports (plain or password-protected), 2FAS backups (plain
+    or encrypted), Bitwarden JSON exports, and text files of `otpauth://` links. After a
+    plain import, the dialog offers to delete the export file.
+  - **Codes everywhere:** type a service name in Spotlight (`Ctrl+Alt+Space`) and press
+    Enter to copy its code, or pick it from the tray menu's **2FA codes**.
+  - TOTP and HOTP, SHA-1/SHA-256/SHA-512, 6–10 digits, any period. Accounts are ordinary
+    encrypted Vault items, so they lock, back up, export and restore with the Vault.
+    **Move to phone** shows an account as a QR code for a minute.
+  - **Steam Guard codes** (5 characters). Imported from Aegis, 2FAS, Bitwarden
+    (`steam://`), Steam Desktop Authenticator `.maFile` files, or added by hand.
+  - **Favorites:** **⋯ → Pin to top** keeps an account first in the 2FA tab, Spotlight
+    (⭐) and the tray menu.
+  - **Encrypted export:** **⋯ → Export all** writes every account to one file in Aegis's
+    encrypted format (scrypt + AES-256-GCM), readable by Aegis on Android and by
+    DotGhostBoard's own import. The file has its own password and is saved readable by
+    you only.
+  - **Your password before secrets leave the app.** Showing an account's QR code for a
+    phone, or exporting, asks for the Vault password again even while the Vault is
+    open; it isn't asked again for 2 minutes, and three wrong passwords lock the Vault.
+  - **2FA coverage check:** the 2FA tab points out sites that have a saved password but
+    no 2FA yet, and lists 2FA accounts with no backup codes saved. Each 2FA card shows
+    whether the site's password and backup codes are in the Vault, with **⋯ → Copy
+    password**. Sites are matched by name and saved URL, on this computer only.
+  - **Phone link with no network (QR bridge).** **⋯ → Send to phone** moves every 2FA
+    account to DotGhostBoard for Android: the computer shows a 10-character transfer
+    code, then a short run of QR codes for the phone's camera. **⋯ → Receive from
+    phone** reads the phone's QR codes with the webcam. Transfers are encrypted with
+    the transfer code (scrypt + AES-256-GCM), which is never inside the QR codes, and
+    expire after 10 minutes; items already on the other device are skipped. Neither
+    app needs a network connection for this. The format is in
+    `docs/mobile/qr-bridge.md`.
+  - **Keys you already saved become live codes.** The 2FA tab finds secrets saved before
+    it existed that hold an authenticator key (an `otpauth://` link, or a single Base32
+    key such as `JBSW Y3DP EHPK 3PXP`) and offers to convert them. The review shows each
+    key's current code to check first; names that mention 2FA/OTP are ticked, others
+    aren't. Conversion happens in place and keeps the original text in the item's
+    History. Passwords, multi-line secrets (backup code lists) and keys already in 2FA are
+    never suggested, and **Not 2FA keys** stops a suggestion for good. Saving a new secret
+    that is clearly a 2FA key asks whether to put it in the 2FA tab.
+  - Copied `otpauth://` setup links are now detected as secrets and open the 2FA dialog
+    from **Save to Vault**.
+  - Shared test vectors for the Android app: `tests/vectors/totp_v1.json`.
+
+### Fixed
+
+- **In-app updates no longer fail when the connection stalls.** A download that stops
+  sending data (the "read operation timed out" error, often near the end of the file)
+  now continues from where it stopped, up to 5 times in a row, instead of starting over.
+  Network, disk and integrity failures each get their own message; a timeout is no
+  longer reported as a disk write error. **Cancel** now really stops the download, and
+  **Resume Download** / **Try Again** continue the saved part.
+- **Restart after an update** waits for the old instance to exit before starting the
+  new one, so it no longer loses the single-instance lock and leaves nothing running.
+- **No more endless "update available" from an old copy.** If the app menu or login
+  entry opens an older copy of DotGhostBoard (for example a build in `~/.local/opt`)
+  while a newer package is installed, the app now says so, shows which copy is open,
+  and offers to switch your launchers to the installed version and restart. Your
+  launcher files are backed up first, and the update prompt stays quiet until then.
+- **Cleaner lock screen.** **Unlock** is now full width with room around it,
+  **Restore from backup…** is a quiet link below it, the dark boxes behind the title
+  are gone, and an error message no longer shifts the layout.
+
+### Security
+
+- **Updates are verified before anything is installed.** The updater downloads the
+  release's `SHA256SUMS`, checks its OpenPGP signature with `gpgv` against the FreeRave
+  release key bundled with the app (`data/keys/`, fingerprint
+  `0F04 6781 3146 DE68 272E  DC82 145D 3459 56DE 18D2`), and installs only a file with
+  exactly that SHA-256. Releases without a signed `SHA256SUMS`, downloads from anywhere
+  but this repository's releases, and files that don't match are refused. The DEB now
+  depends on `gpgv` and the Arch package on `gnupg`.
+- **The DEB is installed without a user-writable script.** The root step runs inline
+  through `pkexec`, copies the package into a root-only folder, checks its SHA-256 and
+  package name there, then installs it with `apt-get` (so missing dependencies are
+  resolved). The AppImage is swapped atomically and the previous one is kept as
+  `.old`.
+
 ## [2.1.5] — 2026-12-18
 
 ### Added

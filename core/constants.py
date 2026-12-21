@@ -35,6 +35,9 @@ SPOTLIGHT_DEBOUNCE_MS: int = 150
 SPOTLIGHT_RESULT_LIMIT: int = 15
 """Maximum number of results shown in the Spotlight overlay."""
 
+SPOTLIGHT_OTP_LIMIT: int = 5
+"""Maximum number of 2FA codes shown in the Spotlight overlay."""
+
 SPOTLIGHT_PREVIEW_MAX_LEN: int = 60
 """Maximum character length for a Spotlight result preview line."""
 
@@ -79,6 +82,7 @@ VAULT_CATEGORIES: tuple[str, ...] = (
     "password",
     "token",
     "key",
+    "2fa",
     "note",
     "generic",
 )

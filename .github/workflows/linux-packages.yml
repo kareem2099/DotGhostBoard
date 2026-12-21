@@ -96,6 +96,12 @@ jobs:
           test -f "dist/dotghostboard-app/_internal/$f" || { echo "::error::missing $f"; exit 1; }
         done
         ls dist/dotghostboard-app/_internal/python3.*/lib-dynload/_sqlite3*.so
+        # 2FA "Scan QR" needs the QR decoder
+        ls dist/dotghostboard-app/_internal/zxingcpp*.so
+        # "Receive from phone" reads the phone's QR codes with the webcam
+        ls dist/dotghostboard-app/_internal/PyQt6/Qt6/plugins/multimedia/
+        # The updater verifies releases with this key; without it every update fails
+        cmp data/keys/dotghostboard-release.gpg dist/dotghostboard-app/_internal/data/keys/dotghostboard-release.gpg
 
     - name: Check glibc compatibility
       run: bash scripts/check_glibc.sh dist/dotghostboard-app "$MAX_GLIBC"

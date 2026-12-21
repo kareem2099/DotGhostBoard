@@ -6,8 +6,8 @@ authors:
     family-names: "Kareem"
 
 title: "DotGhostBoard: Advanced encrypted clipboard manager for Linux"
-version: 2.1.5
-date-released: 2026-12-18
+version: 2.2.0
+date-released: 2026-12-21
 
 url: "https://github.com/kareem2099/DotGhostBoard"
 repository-code: "https://github.com/kareem2099/DotGhostBoard"

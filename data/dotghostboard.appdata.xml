@@ -75,6 +75,18 @@
   <url type="donation">https://github.com/sponsors/kareem2099</url>
   
   <releases>
+    <release version="2.2.0" date="2026-12-21">
+      <description>
+        <p>Sentinel: a built-in authenticator for two-factor codes.</p>
+        <ul>
+          <li>Live 2FA codes in The Vault, copied without entering clipboard history.</li>
+          <li>Scan a QR code on screen or import from Google Authenticator, Aegis, 2FAS, Bitwarden and Steam Desktop Authenticator.</li>
+          <li>Steam Guard codes, favorites, and codes in Spotlight and the tray.</li>
+          <li>Encrypted export in Aegis format, and a check for sites with a password but no 2FA.</li>
+          <li>Your password is asked again before a 2FA secret is shown as a QR code or exported.</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.5" date="2026-12-18">
       <description>
         <p>Media Vault, 2FA backup code import, token expiry reminders, and a hardened local API.</p>

@@ -25,6 +25,7 @@ from core import storage
 from core.config import APP_VERSION
 from core.constants import (
     SPOTLIGHT_RESULT_LIMIT,
+    SPOTLIGHT_OTP_LIMIT,
     SPOTLIGHT_DEBOUNCE_MS,
     SPOTLIGHT_PREVIEW_MAX_LEN,
 )
@@ -59,6 +60,13 @@ class SpotlightSearchDialog(QDialog):
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(SPOTLIGHT_DEBOUNCE_MS)
         self._search_timer.timeout.connect(self._do_search)
+
+        # 2FA accounts from The Vault (set by the dashboard when it exists).
+        self._otp_list = None
+        self._otp_copy = None
+        self._otp_timer = QTimer(self)
+        self._otp_timer.setInterval(1000)
+        self._otp_timer.timeout.connect(self._refresh_otp_rows)
 
         self._build_ui()
         self._center_on_screen()
@@ -192,8 +200,60 @@ class SpotlightSearchDialog(QDialog):
     def _do_search(self):
         self._perform_search(self._pending_query)
 
+    def set_otp_source(self, list_fn, copy_fn) -> None:
+        """Show matching 2FA accounts first; Enter copies the code."""
+        self._otp_list, self._otp_copy = list_fn, copy_fn
+
+    @staticmethod
+    def _otp_row_text(stored) -> str:
+        from core.security.totp import code_for, format_code, seconds_left
+
+        account = stored.account
+        icon = "⭐" if getattr(stored, "favorite", False) else "🔐"
+        if account.kind != "totp":
+            return f"{icon}  {account.title}  ·  Enter for next code"
+        left = int(seconds_left(account) + 0.999)
+        return (f"{icon}  {account.title}  ·  {format_code(code_for(account))}"
+                f"  ({left} s)")
+
+    def _add_otp_rows(self, query: str) -> None:
+        self._otp_timer.stop()
+        if not query or self._otp_list is None:
+            return
+        try:
+            matches = self._otp_list(query)[:SPOTLIGHT_OTP_LIMIT]
+        except Exception:
+            return
+        for stored in matches:
+            row = QListWidgetItem(self._otp_row_text(stored))
+            row.setData(Qt.ItemDataRole.UserRole, {"_otp": stored})
+            row.setToolTip("Copy the 2FA code (not saved to history)")
+            self.results_list.addItem(row)
+        if matches:
+            self._otp_timer.start()
+
+    def _refresh_otp_rows(self) -> None:
+        if not self.isVisible():
+            self._otp_timer.stop()
+            return
+        for i in range(self.results_list.count()):
+            row = self.results_list.item(i)
+            data = row.data(Qt.ItemDataRole.UserRole)
+            if isinstance(data, dict) and "_otp" in data:
+                row.setText(self._otp_row_text(data["_otp"]))
+
+    def hideEvent(self, event):
+        self._otp_timer.stop()
+        for i in range(self.results_list.count()):
+            data = self.results_list.item(i).data(Qt.ItemDataRole.UserRole)
+            if isinstance(data, dict) and "_otp" in data:
+                self.results_list.clear()
+                break
+        super().hideEvent(event)
+
     def _perform_search(self, query: str):
         self.results_list.clear()
+        self._add_otp_rows(query)
         if not query:
             items = storage.get_all_items(limit=SPOTLIGHT_RESULT_LIMIT)
         else:
@@ -231,6 +291,11 @@ class SpotlightSearchDialog(QDialog):
 
     def _on_item_activated(self, list_item: QListWidgetItem):
         item = list_item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(item, dict) and "_otp" in item:
+            if self._otp_copy is not None:
+                self._otp_copy(item["_otp"].item_id)
+            self.hide()
+            return
         if item:
             self.sig_item_selected.emit(item)
             self.hide()
