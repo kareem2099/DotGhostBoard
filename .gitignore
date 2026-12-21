@@ -106,6 +106,9 @@ articles/
 *.AppImage
 *.asc
 SHA256SUMS*
+# Signed v2.1.5 checksums used by the updater tests
+!tests/fixtures/updater/SHA256SUMS
+!tests/fixtures/updater/SHA256SUMS.asc
 PKGBUILD
 
 # ── Package Build Directories ──

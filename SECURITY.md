@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Only the latest stable release receives security fixes. As of 18 December 2026,
-that release is **v2.1.5**. When a new stable release is published, update to it.
+Only the latest stable release receives security fixes. As of 21 December 2026,
+that release is **v2.2.0**. When a new stable release is published, update to it.
 
 | Version | Security maintenance |
 | --- | --- |
-| v2.1.5 (latest stable) | Supported |
+| v2.2.0 (latest stable) | Supported |
 | Earlier versions | Upgrade to the latest stable release |
 
 ## Reporting a vulnerability
@@ -126,8 +126,9 @@ The project uses pytest regression coverage, GitHub Actions, CodeQL, Dependabot
 security updates, and GitHub secret scanning with push protection. These checks
 are not an independent security audit or a guarantee against every attack.
 
-The v2.1.5 release tag and commit are OpenPGP-signed. Its official Linux builds
-include SHA-256 checksums and detached OpenPGP signatures. Match the signing
+The v2.2.0 release tag and commit are OpenPGP-signed. Its official Linux builds are
+built by GitHub Actions on Ubuntu 22.04 from the tagged commit, then signed by the
+maintainer with detached OpenPGP signatures and SHA-256 checksums. Match the signing
 fingerprint in the release notes and verify signatures and checksums before installing.
 
 ### Media Vault

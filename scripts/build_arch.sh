@@ -83,6 +83,7 @@ depend = python
 depend = libxkbcommon
 depend = libglvnd
 depend = hicolor-icon-theme
+depend = gnupg
 EOF
 
 # Generate Arch .BUILDINFO metadata
@@ -121,7 +122,7 @@ pkgdesc="Advanced encrypted clipboard manager for Linux — DotSuite"
 arch=('x86_64')
 url="https://github.com/kareem2099/DotGhostBoard"
 license=('Apache-2.0')
-depends=('python' 'libxkbcommon' 'libglvnd' 'hicolor-icon-theme')
+depends=('python' 'libxkbcommon' 'libglvnd' 'hicolor-icon-theme' 'gnupg')
 source=("https://github.com/kareem2099/DotGhostBoard/releases/download/v\${_upstream_ver}/dotghostboard_\${_upstream_ver}_amd64.tar.gz")
 sha256sums=('SKIP')
 

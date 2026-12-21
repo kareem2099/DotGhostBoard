@@ -400,6 +400,11 @@ class DashboardCompatibilityMixin:
         self.check_for_updates()
 
     def _on_update_found(self, update_info: dict, asset_url: str):
+        if getattr(self, "_stale_copy", None) is not None:
+            # An old copy is running beside the installed package; the
+            # "update" may already be installed. The stale-copy notice
+            # explains that instead of offering it again.
+            return
         self.topbar.set_update_visible(True)
         tray = getattr(self, "tray_manager", None)
         if tray and not self.isVisible():

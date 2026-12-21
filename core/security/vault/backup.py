@@ -238,6 +238,15 @@ def import_vault_package(
         return _import_payload(service, payload["items"])
 
 
+def merge_items(service: VaultService, items, reason: str = "import") -> dict[str, int]:
+    """Add plain Vault items (dicts in the backup item shape) to an unlocked
+    Vault, skipping ones that are already there."""
+    if not service.is_unlocked:
+        raise VaultLockedError("Cannot import into locked vault. Unlock first.")
+    with service.recovery.batch(reason):
+        return _import_payload(service, list(items))
+
+
 def _import_payload(service, items):
     imported_count = 0
     skipped_count = 0

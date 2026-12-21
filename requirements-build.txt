@@ -11,5 +11,6 @@ packaging==26.3
 zeroconf==0.151.3
 requests==2.34.2
 qrcode==8.2
+zxing-cpp==3.2.2
 pyinstaller==6.22.2
 pyinstaller-hooks-contrib==2026.7

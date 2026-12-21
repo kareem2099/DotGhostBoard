@@ -116,6 +116,8 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         self._start_discovery()
         self._init_sync_engine()
         QApplication.instance().setProperty("main_dashboard", self)
+        from ui.stale_copy_notice import attach_stale_copy_check
+        attach_stale_copy_check(self)
         if self._settings.get("auto_update_check", True):
             self.check_for_updates()
         if (active_key is not None
@@ -134,6 +136,9 @@ class Dashboard(DashboardCompatibilityMixin, QMainWindow):
         self.spotlight_dialog.sig_item_selected.connect(
             self._on_spotlight_item_selected
         )
+        from ui.vault.authenticator_wiring import attach_authenticator
+
+        attach_authenticator(self)
         self.find_shortcut = QShortcut(QKeySequence("Ctrl+F"), self)
         self.find_shortcut.activated.connect(self._focus_search)
 

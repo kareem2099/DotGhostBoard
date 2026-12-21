@@ -78,10 +78,10 @@ Version: ${DEB_VERSION}
 Section: utils
 Priority: optional
 Architecture: amd64
-Depends: python3, libgl1, libxcb1, libxkbcommon0, libxcb-xinerama0, libxcb-cursor0
+Depends: python3, libgl1, libxcb1, libxkbcommon0, libxcb-xinerama0, libxcb-cursor0, gpgv
 Recommends: pkexec | policykit-1
 Maintainer: FreeRave <kareem209907@gmail.com>
-Description: Advanced clipboard manager for Linux (Nexus v${VERSION})
+Description: Advanced clipboard manager for Linux (v${VERSION})
  Built with PyQt6 and AES-256 encryption. Part of the DotSuite tools.
 EOF
 

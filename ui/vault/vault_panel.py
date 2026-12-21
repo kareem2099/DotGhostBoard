@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import time
 from typing import Callable, Optional
 
 from PyQt6.QtCore import QEvent, Qt, QTimer, pyqtSignal
@@ -24,6 +25,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -37,6 +39,8 @@ from core.constants import (
     VAULT_DRAWER_WIDTH,
 )
 from core.security.vault import VaultLockedError
+from core.security.vault.authenticator import StoredOtp
+from ui.vault.otp_card import OtpCard
 from ui.vault.secret_card import SecretCard
 from ui.vault.secret_dialog import SecretDialog
 from ui.vault.unlock_dialog import VaultUnlockDialog
@@ -75,6 +79,11 @@ class VaultPanel(QFrame):
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(SEARCH_DEBOUNCE_MS)
         self._search_timer.timeout.connect(self._apply_debounced_search)
+
+        # Redraws 2FA codes and countdown rings while any are on screen.
+        self._otp_timer = QTimer(self)
+        self._otp_timer.setInterval(250)
+        self._otp_timer.timeout.connect(self._tick_otp_cards)
 
         self._build_ui()
         self._sync_lock_ui()
@@ -153,7 +162,15 @@ class VaultPanel(QFrame):
         self.add_btn.setFixedHeight(28)
         self.add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_btn.setToolTip("Add new encrypted secret")
-        self.add_btn.clicked.connect(self._prompt_add_secret)
+        self.add_btn.clicked.connect(self._on_add_clicked)
+
+        self.otp_tools_btn = QPushButton("⋯")
+        self.otp_tools_btn.setObjectName("VaultToolBtn")
+        self.otp_tools_btn.setFixedSize(30, 28)
+        self.otp_tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.otp_tools_btn.setToolTip("2FA tools: export, coverage check, phone transfer")
+        self.otp_tools_btn.clicked.connect(self._show_otp_tools)
+        self.otp_tools_btn.setVisible(False)
 
         self.lock_toggle_btn = QPushButton("🔓")
         self.lock_toggle_btn.setObjectName("VaultToolBtn")
@@ -193,6 +210,7 @@ class VaultPanel(QFrame):
         self.help_btn.clicked.connect(self._show_guide)
 
         toolbar.addWidget(self.add_btn)
+        toolbar.addWidget(self.otp_tools_btn)
         toolbar.addStretch()
         toolbar.addWidget(self.lock_toggle_btn)
         toolbar.addWidget(self.export_btn)
@@ -212,6 +230,7 @@ class VaultPanel(QFrame):
         # ── Category Pills Bar ──
         self.cat_btn_group = QButtonGroup(self)
         self.cat_btn_group.setExclusive(True)
+        self._cat_buttons: dict[str, QPushButton] = {}
         cats_layout = QHBoxLayout()
         cats_layout.setSpacing(4)
 
@@ -220,17 +239,23 @@ class VaultPanel(QFrame):
             "password": "Pass",
             "token": "Token",
             "key": "Key",
+            "2fa": "2FA",
             "note": "Note",
             "generic": "Gen",
         }
         for cat in VAULT_CATEGORIES:
             btn = QPushButton(CAT_LABELS.get(cat, cat.capitalize()))
             btn.setObjectName("VaultCategoryBtn")
-            btn.setToolTip(f"{cat.capitalize()} secrets")
+            btn.setToolTip(
+                "Two-factor codes (authenticator)"
+                if cat == "2fa"
+                else f"{cat.capitalize()} secrets"
+            )
             btn.setCheckable(True)
             if cat == "all":
                 btn.setChecked(True)
             self.cat_btn_group.addButton(btn)
+            self._cat_buttons[cat] = btn
             cats_layout.addWidget(btn)
             btn.clicked.connect(
                 lambda checked, c=cat: self._on_category_selected(c)
@@ -294,6 +319,7 @@ class VaultPanel(QFrame):
 
     def hideEvent(self, event) -> None:
         """Ensure global event filter is detached whenever panel is hidden."""
+        self._otp_timer.stop()
         app = QApplication.instance()
         if app:
             app.removeEventFilter(self)
@@ -339,7 +365,32 @@ class VaultPanel(QFrame):
 
     def _on_category_selected(self, category: str) -> None:
         self._active_category = category
+        is_otp = category == "2fa"
+        self.otp_tools_btn.setVisible(is_otp)
+        self.add_btn.setText("+ Add 2FA" if is_otp else "+ Add Secret")
+        self.add_btn.setToolTip(
+            "Add a two-factor account (QR code, link or key)"
+            if is_otp
+            else "Add new encrypted secret"
+        )
+        self.search_box.setPlaceholderText(
+            "Search 2FA accounts…" if is_otp else "Search secrets…"
+        )
         self.refresh_list()
+
+    def show_category(self, category: str) -> None:
+        """Select a category pill from outside (e.g. tray, Spotlight)."""
+        btn = self._cat_buttons.get(category)
+        if btn is None:
+            return
+        btn.setChecked(True)
+        self._on_category_selected(category)
+
+    def _on_add_clicked(self) -> None:
+        if self._active_category == "2fa":
+            self._prompt_add_otp()
+        else:
+            self._prompt_add_secret()
 
     def _toggle_lock(self) -> None:
         if self._controller.is_unlocked:
@@ -409,6 +460,11 @@ class VaultPanel(QFrame):
                 title, secret_text, category = data
                 expires_at = data.expires_at
                 if title and secret_text:
+                    as_otp = self._offer_otp_instead(
+                        title, secret_text, category
+                    )
+                    if as_otp is not False:  # saved as 2FA, or cancelled
+                        return as_otp
                     dup = self._controller.find_duplicate(secret_text)
                     if dup is not None:
                         self._controller.status_message.emit(
@@ -627,7 +683,9 @@ class VaultPanel(QFrame):
                 except (TypeError, RuntimeError):
                     pass
             if widget:
+                widget.hide()
                 widget.deleteLater()
+        self._otp_timer.stop()
 
         summaries = self._controller.list_secrets(
             category=self._active_category,
@@ -670,7 +728,26 @@ class VaultPanel(QFrame):
             self.cards_layout.insertWidget(0, banner)
             return
 
+        # ── 2FA: keys saved as ordinary secrets before this tab existed ──
+        idx = 0
+        if self._active_category == "2fa" and not self._search_query:
+            candidates = self._controller.otp_candidates()
+            if candidates:
+                self.cards_layout.insertWidget(
+                    idx, self._build_candidates_banner(candidates)
+                )
+                idx += 1
+            coverage = self._controller.otp_coverage()
+            if coverage.missing_2fa:
+                self.cards_layout.insertWidget(
+                    idx, self._build_coverage_banner(coverage)
+                )
+                idx += 1
+
         # ── State 2: Empty State if 0 items ──
+        if not summaries and self._active_category == "2fa":
+            self.cards_layout.insertWidget(idx, self._build_otp_empty_state())
+            return
         if not summaries:
             empty_frame = QFrame()
             e_layout = QVBoxLayout(empty_frame)
@@ -763,11 +840,339 @@ class VaultPanel(QFrame):
             return
 
         # ── State 3: Populated Cards ──
-        for idx, summary in enumerate(summaries):
-            card = SecretCard(
-                summary, self._controller, parent=self.cards_container
+        if self._active_category == "2fa" and self._otp_tip_needed():
+            self.cards_layout.insertWidget(idx, self._build_otp_tip())
+            idx += 1
+        has_otp = any(s.category == "2fa" for s in summaries)
+        favorites = self._controller.otp_favorites() if has_otp else set()
+        coverage = self._controller.otp_coverage() if has_otp else None
+        if self._active_category == "2fa":
+            summaries = sorted(summaries, key=lambda s: s.id not in favorites)
+        for summary in summaries:
+            otp = (
+                self._controller.get_otp(summary.id)
+                if summary.category == "2fa"
+                else None
             )
-            card.edit_requested.connect(self._prompt_edit_secret)
-            card.delete_requested.connect(self._handle_delete_secret)
-            card.history_requested.connect(self._prompt_history_secret)
+            if otp is not None:
+                card = OtpCard(
+                    StoredOtp(summary.id, otp, summary.id in favorites),
+                    self._controller,
+                    parent=self.cards_container,
+                    site=coverage.for_otp(summary.id) if coverage else None,
+                )
+                card.rename_requested.connect(self._prompt_rename_otp)
+                card.delete_requested.connect(self._confirm_delete_otp)
+                card.qr_requested.connect(self._show_otp_qr)
+            else:
+                card = SecretCard(
+                    summary, self._controller, parent=self.cards_container
+                )
+                card.edit_requested.connect(self._prompt_edit_secret)
+                card.delete_requested.connect(self._handle_delete_secret)
+                card.history_requested.connect(self._prompt_history_secret)
             self.cards_layout.insertWidget(idx, card)
+            idx += 1
+        if self._otp_cards():
+            self._otp_timer.start()
+
+    # ── 2FA ──
+
+    def _otp_cards(self) -> list:
+        cards = []
+        for i in range(self.cards_layout.count()):
+            item = self.cards_layout.itemAt(i)
+            widget = item.widget() if item else None
+            if isinstance(widget, OtpCard):
+                cards.append(widget)
+        return cards
+
+    def _tick_otp_cards(self) -> None:
+        if not self._controller.is_unlocked:
+            self._otp_timer.stop()
+            return
+        now = time.time()
+        for card in self._otp_cards():
+            card.tick(now)
+
+    def _otp_tip_needed(self) -> bool:
+        try:
+            return not self._controller.service.independent_password
+        except Exception:
+            return False
+
+    def _build_candidates_banner(self, candidates) -> QFrame:
+        banner = QFrame()
+        banner.setObjectName("VaultEmptyGuideCard")
+        row = QHBoxLayout(banner)
+        row.setContentsMargins(10, 8, 10, 8)
+        count = len(candidates)
+        text = QLabel(
+            f"🔑 {count} saved secret{'s look' if count != 1 else ' looks'} "
+            "like a 2FA key. Turn "
+            f"{'them' if count != 1 else 'it'} into live codes?"
+        )
+        text.setWordWrap(True)
+        text.setObjectName("VaultEmptyGuideItem")
+        review = QPushButton("Review")
+        review.setObjectName("VaultAddBtn")
+        review.setCursor(Qt.CursorShape.PointingHandCursor)
+        review.clicked.connect(self._review_otp_candidates)
+        row.addWidget(text, 1)
+        row.addWidget(review)
+        return banner
+
+    def _build_coverage_banner(self, coverage) -> QFrame:
+        banner = QFrame()
+        banner.setObjectName("VaultEmptyGuideCard")
+        row = QHBoxLayout(banner)
+        row.setContentsMargins(10, 8, 10, 8)
+        missing = coverage.missing_2fa
+        names = ", ".join(s.name for s in missing[:3])
+        more = f" and {len(missing) - 3} more" if len(missing) > 3 else ""
+        text = QLabel(
+            f"🛡️ {len(missing)} site{'s have' if len(missing) != 1 else ' has'} a "
+            f"saved password but no 2FA: {names}{more}."
+        )
+        text.setTextFormat(Qt.TextFormat.PlainText)
+        text.setWordWrap(True)
+        text.setObjectName("VaultEmptyGuideItem")
+        review = QPushButton("Check")
+        review.setObjectName("VaultAddBtn")
+        review.setCursor(Qt.CursorShape.PointingHandCursor)
+        review.clicked.connect(self._show_otp_coverage)
+        row.addWidget(text, 1)
+        row.addWidget(review)
+        return banner
+
+    def _show_otp_tools(self) -> None:
+        menu = QMenu(self)
+        menu.addAction("📤 Export all (encrypted, Aegis format)…",
+                       self._export_otp_accounts)
+        menu.addAction("🛡️ 2FA coverage check…", self._show_otp_coverage)
+        menu.addSeparator()
+        menu.addAction("📲 Send to phone (QR, no network)…", self._send_otp_to_phone)
+        menu.addAction("📷 Receive from phone (webcam)…", self._receive_from_phone)
+        menu.exec(self.otp_tools_btn.mapToGlobal(
+            self.otp_tools_btn.rect().bottomLeft()))
+
+    def _export_otp_accounts(self) -> int:
+        if not self._controller.is_unlocked and not self._prompt_unlock():
+            return 0
+        from ui.vault.otp_tools import export_otp_accounts
+
+        return export_otp_accounts(self, self._controller)
+
+    def _send_otp_to_phone(self) -> bool:
+        if not self._controller.is_unlocked and not self._prompt_unlock():
+            return False
+        from ui.vault.qr_bridge_dialogs import send_to_phone
+
+        return send_to_phone(self, self._controller)
+
+    def _receive_from_phone(self) -> None:
+        if not self._controller.is_unlocked and not self._prompt_unlock():
+            return
+        from ui.vault.qr_bridge_dialogs import receive_from_phone
+
+        if receive_from_phone(self, self._controller) is not None:
+            self.refresh_list()
+
+    def _show_otp_coverage(self) -> None:
+        if not self._controller.is_unlocked and not self._prompt_unlock():
+            return
+        from ui.vault.otp_tools import CoverageDialog
+
+        dlg = CoverageDialog(self._controller, self._controller.otp_coverage(),
+                             parent=self)
+        self._controller.vault_locked.connect(dlg.reject)
+        prepare_dialog_for_current_workspace(dlg)
+        try:
+            dlg.exec()
+            issuer = dlg.set_up_requested
+        finally:
+            dlg.deleteLater()
+        self.refresh_list()
+        if issuer:
+            self._prompt_add_otp(issuer_hint=issuer)
+
+    def _review_otp_candidates(self) -> None:
+        candidates = self._controller.otp_candidates()
+        if not candidates:
+            self.refresh_list()
+            return
+        from ui.vault.otp_add_dialog import ConvertKeysDialog
+
+        dlg = ConvertKeysDialog(self._controller, candidates, parent=self)
+        self._controller.vault_locked.connect(dlg.reject)
+        prepare_dialog_for_current_workspace(dlg)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()
+
+    def _offer_otp_instead(self, title: str, secret_text: str, category: str):
+        """If a new secret is clearly a 2FA key, offer to save it as one.
+
+        Returns the new 2FA item id, False to save normally, or None if the
+        user cancelled.
+        """
+        if category == "password":
+            return False
+        from core.security.vault.authenticator import key_from_secret
+
+        account = key_from_secret(secret_text, title)
+        if account is None:
+            return False
+        reply = QMessageBox.question(
+            self,
+            "Save as a 2FA account?",
+            f"“{title}” looks like a 2FA key. Save it in the 2FA tab so the "
+            "app shows its codes?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Yes,
+        )
+        if reply == QMessageBox.StandardButton.Cancel:
+            return None
+        if reply != QMessageBox.StandardButton.Yes:
+            return False
+        result = self._save_with_relock_retry(
+            self._controller.add_otp_accounts, [account]
+        )
+        if result is None:
+            return None
+        if result.added:
+            self._controller.status_message.emit("🔐 Saved as a 2FA account ✓")
+            return result.added[0]
+        dup = self._controller.service.authenticator.find_duplicate(account)
+        self._controller.status_message.emit("🔐 Already in your 2FA accounts")
+        return dup.item_id if dup else None
+
+    def _build_otp_tip(self) -> QLabel:
+        tip = QLabel(
+            "💡 Your 2FA codes open with the same password as the app. "
+            "For real two-factor protection, turn on <b>Settings → Security → "
+            "Use a separate password for The Vault</b>."
+        )
+        tip.setObjectName("VaultEmptyGuideItem")
+        tip.setWordWrap(True)
+        return tip
+
+    def _build_otp_empty_state(self) -> QFrame:
+        frame = QFrame()
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(16, 24, 16, 24)
+        layout.setSpacing(8)
+        icon = QLabel("🔐")
+        icon.setStyleSheet("font-size: 28px; background: transparent;")
+        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title = QLabel("Add your first 2FA account")
+        title.setObjectName("SecretTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        body = QLabel(
+            "Scan the QR code a site shows when you turn on two-factor "
+            "sign-in. Codes stay encrypted in The Vault and never enter "
+            "clipboard history."
+        )
+        body.setWordWrap(True)
+        body.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        body.setStyleSheet(
+            "color: #8c969d; font-size: 12px; background: transparent;"
+        )
+        add = QPushButton("+ Add 2FA account")
+        add.setObjectName("VaultAddBtn")
+        add.setFixedHeight(32)
+        add.setCursor(Qt.CursorShape.PointingHandCursor)
+        add.clicked.connect(self._prompt_add_otp)
+        hint = QLabel(
+            "Moving from Google Authenticator? Use its Transfer accounts "
+            "QR code. For Microsoft accounts, pick “use a different "
+            "authenticator app”."
+        )
+        hint.setObjectName("VaultEmptyGuideItem")
+        hint.setWordWrap(True)
+        for widget in (icon, title, body, add, hint):
+            layout.addWidget(widget)
+        if self._otp_tip_needed():
+            layout.addWidget(self._build_otp_tip())
+        return frame
+
+    def _prompt_add_otp(self, prefill_text: str = "", issuer_hint: str = "") -> int:
+        """Open the add-account dialog; return how many accounts were added."""
+        if not self._controller.is_unlocked and not self._prompt_unlock():
+            return 0
+        from ui.vault.otp_add_dialog import AddOtpDialog
+
+        dlg = AddOtpDialog(self._controller, prefill_text=prefill_text, parent=self)
+        if issuer_hint:
+            dlg.issuer_edit.setText(issuer_hint)
+        self._controller.vault_locked.connect(dlg.reject)
+        prepare_dialog_for_current_workspace(dlg)
+        try:
+            dlg.exec()
+            return dlg.added_count
+        finally:
+            dlg.scrub()
+            dlg.deleteLater()
+
+    def _prompt_rename_otp(self, item_id: int) -> None:
+        account = self._controller.get_otp(item_id)
+        if account is None:
+            return
+        from ui.vault.otp_add_dialog import RenameOtpDialog
+
+        dlg = RenameOtpDialog(account.issuer, account.account, parent=self)
+        self._controller.vault_locked.connect(dlg.reject)
+        prepare_dialog_for_current_workspace(dlg)
+        try:
+            if dlg.exec() == RenameOtpDialog.DialogCode.Accepted:
+                issuer, name = dlg.values()
+                self._save_with_relock_retry(
+                    self._controller.rename_otp, item_id, issuer, name
+                )
+        finally:
+            dlg.deleteLater()
+
+    def _confirm_delete_otp(self, item_id: int) -> None:
+        account = self._controller.get_otp(item_id)
+        if account is None:
+            return
+        reply = QMessageBox.warning(
+            self,
+            "Delete 2FA account",
+            f"Delete the 2FA account “{account.title}”?\n\n"
+            "If two-factor sign-in is still on for this account and you have "
+            "no backup codes, you could be locked out. Turn 2FA off on the "
+            "site first, or move the account to another app.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            self._guarded(self._controller.delete_secret, item_id)
+
+    def _show_otp_qr(self, item_id: int) -> None:
+        from ui.vault.otp_add_dialog import OtpQrDialog
+
+        from ui.vault.confirm_password import require_password
+
+        title = getattr(self._controller.get_otp(item_id), "title", "")
+        if not require_password(
+            self._controller,
+            "Anyone who sees or photographs this QR code can make your codes "
+            f"for “{title}”. Show it only to scan it into your own phone.",
+            parent=self,
+        ):
+            return
+        link = self._controller.otp_link(item_id)
+        if not link:
+            return
+        dlg = OtpQrDialog(link, title, parent=self)
+        del link
+        self._controller.vault_locked.connect(dlg.reject)
+        prepare_dialog_for_current_workspace(dlg)
+        try:
+            dlg.exec()
+        finally:
+            dlg.deleteLater()

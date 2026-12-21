@@ -1160,6 +1160,31 @@ QDialog#VaultUnlockDialog {
     border-radius: 12px;
 }
 
+/* Text and field rows sit on the dialog itself, not on the app's QWidget fill. */
+QDialog#LockScreen QLabel,
+QDialog#LockScreen QWidget#PasswordInputContainer,
+QDialog#VaultUnlockDialog QLabel,
+QDialog#VaultUnlockDialog QWidget#PasswordInputContainer {
+    background: transparent;
+}
+
+QPushButton#LockLinkBtn {
+    background: transparent;
+    color: #8c969d;
+    border: none;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+
+QPushButton#LockLinkBtn:hover {
+    color: #35cf68;
+    text-decoration: underline;
+}
+
+QPushButton#LockLinkBtn:focus {
+    color: #35cf68;
+}
+
 QLabel#LockTitle,
 QLabel#VaultUnlockTitle {
     color: #00ff41;
@@ -1662,4 +1687,53 @@ QDialog#MediaGallery QProgressBar#MediaDeleteProgress {
 QDialog#MediaGallery QProgressBar#MediaDeleteProgress::chunk {
     background: #e27676;
     border-radius: 3px;
+}
+
+/* ── Vault: 2FA accounts ── */
+QLabel#OtpAccountLabel {
+    color: #8b949a;
+    font-size: 11px;
+    background: transparent;
+}
+
+QLabel#OtpLinks {
+    color: #6f8f78;
+    font-size: 10px;
+    background: transparent;
+}
+
+QLabel#OtpLinks[warn="true"] {
+    color: #c9a24a;
+}
+
+QPushButton#OtpCode {
+    color: #e2e6e8;
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-align: left;
+}
+
+QPushButton#OtpCode:hover {
+    color: #34d070;
+}
+
+QPushButton#OtpCode[urgent="true"] {
+    color: #ff6b6b;
+}
+
+QLabel#OtpNextCode {
+    color: #6d767c;
+    font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    font-size: 11px;
+    background: transparent;
+}
+
+QLabel#OtpManualPreview,
+QLabel#OtpDialogStatus {
+    font-size: 12px;
 }

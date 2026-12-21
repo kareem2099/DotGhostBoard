@@ -1,13 +1,24 @@
-import os
-import sys
+import errno
+import hashlib
+import http.client
 import json
-import shlex
+import os
 import platform
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
 import urllib.request
-from typing import Optional, Literal
+from dataclasses import dataclass
+from typing import Literal
 
-from packaging.version import Version, InvalidVersion
-from core.config import GITHUB_API_RELEASES
+from packaging.version import InvalidVersion, Version
+
+from core.config import GITHUB_API_RELEASES, GITHUB_REPO
 
 # ─────────────────────────────────────────────
 #  Channel type
@@ -20,7 +31,7 @@ Channel = Literal["stable", "beta", "alpha"]
 # ─────────────────────────────────────────────
 
 
-def _parse_version(tag: str) -> Optional[Version]:
+def _parse_version(tag: str) -> Version | None:
     """
     Strip leading 'v', normalize dash-style pre-release suffixes to PEP 440,
     and return a packaging.Version, or None on failure.
@@ -110,7 +121,7 @@ def _current_arch_tokens() -> list[str]:
 def check_for_updates(
     current_version: str,
     channel: Channel = "stable",
-) -> Optional[dict]:
+) -> dict | None:
     """
     Checks GitHub API for the best available release for *channel*.
 
@@ -146,8 +157,8 @@ def check_for_updates(
         print(f"[Updater] Failed to fetch releases: {e}")
         return None
 
-    best_version: Optional[Version] = None
-    best_release: Optional[dict] = None
+    best_version: Version | None = None
+    best_release: dict | None = None
 
     for release in releases:
         if release.get("draft"):
@@ -187,7 +198,7 @@ def identify_platform_asset(
     assets: list[dict],
     *,
     strict_arch: bool = False,
-) -> Optional[str]:
+) -> str | None:
     """
     Returns the best download URL for this platform/architecture.
 
@@ -209,7 +220,7 @@ def identify_platform_asset(
         name_lower = name.lower()
         return any(t in name_lower for t in arch_tokens)
 
-    def _pick(candidates: list[str]) -> Optional[str]:
+    def _pick(candidates: list[str]) -> str | None:
         """Prefer arch-matching URL; fall back if strict_arch is False."""
         arch_hits = [u for u in candidates if _arch_match(os.path.basename(u))]
         if arch_hits:
@@ -227,9 +238,7 @@ def identify_platform_asset(
             continue
 
         if sys.platform == "linux":
-            if is_appimage and name.endswith(".appimage"):
-                candidates.append(url)
-            elif not is_appimage and name.endswith(".deb"):
+            if is_appimage and name.endswith(".appimage") or not is_appimage and name.endswith(".deb"):
                 candidates.append(url)
 
         elif sys.platform == "win32":
@@ -243,121 +252,585 @@ def identify_platform_asset(
     return _pick(candidates)
 
 
-def download_update(url: str, output_path: str, progress_callback=None):
+# ─────────────────────────────────────────────
+#  Verified, resumable download
+# ─────────────────────────────────────────────
+#
+# An update is installed only when all of these hold:
+#   1. it comes from this repository's GitHub release downloads (HTTPS);
+#   2. the release's SHA256SUMS is signed by the release key bundled with the
+#      app (checked with gpgv against RELEASE_SIGNING_FINGERPRINT);
+#   3. the downloaded file has exactly the size and SHA-256 listed there.
+# Anything else stops the update with a clear reason, and nothing is installed.
+
+RELEASE_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
+RELEASE_SIGNING_FINGERPRINT = "0F0467813146DE68272EDC82145D345956DE18D2"
+RELEASE_KEYRING = ("data", "keys", "dotghostboard-release.gpg")
+UPDATES_DIR = os.path.expanduser("~/.local/share/dotghostboard/updates")
+
+CHUNK_SIZE = 64 * 1024
+READ_TIMEOUT = 15          # seconds without a byte before resuming
+MAX_STALLS = 5             # retries in a row that make no progress
+_SMALL_FILE_LIMIT = 64 * 1024   # SHA256SUMS and its signature
+
+
+class UpdateError(RuntimeError):
+    """Base class: every update failure carries a user-facing message."""
+
+    kind = "error"
+
+
+class UpdateNetworkError(UpdateError):
+    kind = "network"
+
+
+class UpdateDiskError(UpdateError):
+    kind = "disk"
+
+
+class UpdateIntegrityError(UpdateError):
+    kind = "integrity"
+
+
+class UpdateSignatureError(UpdateError):
+    kind = "signature"
+
+
+class UpdateCancelled(UpdateError):
+    kind = "cancelled"
+
+
+@dataclass(frozen=True)
+class UpdatePlan:
+    """The files one update needs, all from the same GitHub release."""
+
+    asset_name: str
+    asset_url: str
+    sums_url: str
+    signature_url: str
+
+
+def _is_release_url(url: str) -> bool:
+    return isinstance(url, str) and url.startswith(RELEASE_DOWNLOAD_PREFIX)
+
+
+def plan_update(assets: list[dict], asset_url: str) -> UpdatePlan:
+    """Find SHA256SUMS and its signature next to *asset_url* in a release.
+
+    Raises UpdateSignatureError when the release does not publish them: such a
+    release cannot be verified, so it is never installed automatically.
     """
-    Downloads the asset from *url* to *output_path*.
-
-    Calls ``progress_callback(percentage: int)`` periodically if supplied.
-    Raises ``RuntimeError`` on network / I/O problems so callers can surface
-    a meaningful error instead of silently writing a corrupt file.
-    """
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "DotGhostBoard-Updater"},
-    )
-    try:  # FIX #4 — robust error handling
-        with urllib.request.urlopen(req, timeout=30) as response:
-            total_size = int(response.getheader("Content-Length", 0))
-            chunk_size = 8192
-            downloaded = 0
-
-            with open(output_path, "wb") as f:
-                while True:
-                    chunk = response.read(chunk_size)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    downloaded += len(chunk)
-                    if total_size > 0 and progress_callback:
-                        percent = int((downloaded / total_size) * 100)
-                        progress_callback(percent)
-
-    except urllib.error.URLError as exc:
-        raise RuntimeError(
-            f"[Updater] Network error during download: {exc}"
-        ) from exc
-    except OSError as exc:
-        raise RuntimeError(
-            f"[Updater] I/O error writing '{output_path}': {exc}"
-        ) from exc
-
-
-def apply_update(downloaded_file: str, asset_url: str):
-    """
-    Installs / launches the downloaded update appropriate for this platform.
-    """
-    import stat
-    import subprocess
-    import shutil
-
-    ext = os.path.splitext(downloaded_file)[1].lower()
-
-    # ── AppImage ────────────────────────────────────────────────────────────
-    if ext == ".appimage" or asset_url.lower().endswith(".appimage"):
-        current_appimage = os.environ.get("APPIMAGE")
-        if not current_appimage:
-            raise RuntimeError(
-                "Cannot apply AppImage update: $APPIMAGE env var is missing."
+    if not _is_release_url(asset_url):
+        raise UpdateSignatureError(
+            "The update does not come from DotGhostBoard's GitHub releases."
+        )
+    release_dir = asset_url.rsplit("/", 1)[0] + "/"
+    by_name = {
+        a.get("name"): a.get("browser_download_url")
+        for a in assets
+        if isinstance(a, dict)
+    }
+    sums = by_name.get("SHA256SUMS")
+    sig = by_name.get("SHA256SUMS.asc")
+    if not sums or not sig:
+        raise UpdateSignatureError(
+            "This release has no signed SHA256SUMS, so it can't be verified. "
+            "Download it from the release page and check it yourself."
+        )
+    for url in (sums, sig):
+        if not url.startswith(release_dir):
+            raise UpdateSignatureError(
+                "The release's checksum files belong to a different release."
             )
+    return UpdatePlan(
+        asset_name=asset_url.rsplit("/", 1)[1],
+        asset_url=asset_url,
+        sums_url=sums,
+        signature_url=sig,
+    )
 
-        old_file = current_appimage + ".old"
-        if os.path.exists(old_file):
-            try:
-                os.remove(old_file)
-            except OSError:
-                pass
 
-        # Avoid "Text file busy" — rename before overwriting
-        os.rename(current_appimage, old_file)
-        shutil.move(downloaded_file, current_appimage)
+def _open(url: str, *, offset: int = 0, timeout: float = READ_TIMEOUT,
+          opener=None):
+    headers = {"User-Agent": "DotGhostBoard-Updater"}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+    req = urllib.request.Request(url, headers=headers)
+    return (opener or urllib.request.urlopen)(req, timeout=timeout)
 
-        st = os.stat(current_appimage)
-        os.chmod(current_appimage, st.st_mode | stat.S_IEXEC)
 
-        print("[Updater] Restarting AppImage…")
-        # FIX #1 — os.execle requires an explicit env and is error-prone;
-        #           os.execv reuses the current environment, which is correct.
-        os.execv(current_appimage, [current_appimage] + sys.argv[1:])
-        # execv replaces the process — code below this line is never reached.
-
-    # ── DEB ─────────────────────────────────────────────────────────────────
-    elif ext == ".deb" or asset_url.lower().endswith(".deb"):
-        print(f"[Updater] Installing DEB via pkexec: {downloaded_file}")
-
-        # FIX #3 — shlex.quote prevents shell-injection and handles paths
-        #           that contain spaces or special characters.
-        safe_path = shlex.quote(downloaded_file)
-        script_dir = os.path.expanduser("~/.local/share/dotghostboard/updates")
-        os.makedirs(script_dir, exist_ok=True)
-        script_path = os.path.join(script_dir, "dotghostboard_install.sh")
-
-        with open(script_path, "w") as f:
-            f.write("#!/bin/sh\n")
-            f.write(f"dpkg -i {safe_path}\n")
-            f.write(f"rm -f {safe_path}\n")
-            f.write('rm -f "$0"\n')
-
-        os.chmod(script_path, 0o755)
-
+def _fetch_small(url: str, *, opener=None) -> bytes:
+    """Download a small release file (SHA256SUMS, its signature) into memory."""
+    if not _is_release_url(url):
+        raise UpdateSignatureError("Checksum files must come from the release.")
+    last: Exception | None = None
+    for attempt in range(3):
         try:
-            subprocess.Popen(["pkexec", script_path])
-        except Exception as e:
-            print(f"[Updater] Failed to execute update script: {e}")
+            with _open(url, opener=opener) as response:
+                data = response.read(_SMALL_FILE_LIMIT + 1)
+            if len(data) > _SMALL_FILE_LIMIT:
+                raise UpdateIntegrityError(f"{url.rsplit('/', 1)[1]} is too large.")
+            return data
+        except UpdateError:
+            raise
+        except urllib.error.HTTPError as exc:
+            if exc.code < 500 and exc.code not in (408, 429):
+                raise UpdateNetworkError(
+                    f"GitHub answered {exc.code} for {url.rsplit('/', 1)[1]}."
+                ) from exc
+            last = exc
+        except _NETWORK_ERRORS as exc:
+            last = exc
+        time.sleep(1 + attempt)
+    raise UpdateNetworkError(
+        f"Couldn't download {url.rsplit('/', 1)[1]}: {_describe(last)}"
+    ) from last
 
-    # ── Windows installer ───────────────────────────────────────────────────
-    elif ext in (".exe", ".msi"):
-        print(f"[Updater] Running Windows installer: {downloaded_file}")
-        subprocess.Popen([downloaded_file])
-        sys.exit(0)
 
-    # ── macOS DMG ───────────────────────────────────────────────────────────
-    elif ext == ".dmg":
-        if sys.platform == "darwin":
-            subprocess.Popen(["open", downloaded_file])
+def verify_release_signature(data: bytes, signature: bytes,
+                             keyring: str | None = None) -> None:
+    """Check *signature* over *data* with gpgv and the bundled release key.
 
-    # ── Fallback — open containing directory ────────────────────────────────
+    Raises UpdateSignatureError unless gpgv reports a valid signature made by
+    RELEASE_SIGNING_FINGERPRINT (as the signing key or its primary key).
+    """
+    from core.paths import resource_path
+
+    keyring = keyring or resource_path(*RELEASE_KEYRING)
+    if not os.path.isfile(keyring):
+        raise UpdateSignatureError("The release signing key is missing from this install.")
+    gpgv = shutil.which("gpgv") or shutil.which("gpgv2")
+    if not gpgv:
+        raise UpdateSignatureError(
+            "gpgv is not installed, so the update's signature can't be checked. "
+            "Install gpgv (or gnupg) and try again."
+        )
+    with tempfile.TemporaryDirectory(prefix="dotghostboard-verify-") as tmp:
+        data_path = os.path.join(tmp, "SHA256SUMS")
+        sig_path = data_path + ".asc"
+        with open(data_path, "wb") as f:
+            f.write(data)
+        with open(sig_path, "wb") as f:
+            f.write(signature)
+        try:
+            proc = subprocess.run(
+                [gpgv, "--status-fd", "1", "--keyring", os.path.abspath(keyring),
+                 sig_path, data_path],
+                check=False, capture_output=True, text=True, timeout=30,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise UpdateSignatureError(f"gpgv could not run: {exc}") from exc
+
+    for line in proc.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[:2] == ["[GNUPG:]", "VALIDSIG"]:
+            signer, primary = parts[2].upper(), parts[-1].upper()
+            if proc.returncode == 0 and RELEASE_SIGNING_FINGERPRINT in (signer, primary):
+                return
+    raise UpdateSignatureError(
+        "The release's SHA256SUMS is not signed by the DotGhostBoard release key. "
+        "The update was not installed."
+    )
+
+
+def parse_sha256sums(text: str) -> dict[str, str]:
+    """Parse `sha256sum` output into {file name: lowercase hex digest}."""
+    sums: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        digest, sep, name = line.partition(" ")
+        name = name.strip().lstrip("*")
+        if (not sep or len(digest) != 64 or not name or "/" in name
+                or any(c not in "0123456789abcdefABCDEF" for c in digest)):
+            raise UpdateIntegrityError("SHA256SUMS is malformed.")
+        if name in sums:
+            raise UpdateIntegrityError(f"SHA256SUMS lists {name} twice.")
+        sums[name] = digest.lower()
+    return sums
+
+
+def fetch_verified_checksum(plan: UpdatePlan, *, opener=None,
+                            keyring: str | None = None) -> str:
+    """Download SHA256SUMS + signature, verify them, return the asset's digest."""
+    sums = _fetch_small(plan.sums_url, opener=opener)
+    signature = _fetch_small(plan.signature_url, opener=opener)
+    verify_release_signature(sums, signature, keyring)
+    try:
+        table = parse_sha256sums(sums.decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise UpdateIntegrityError("SHA256SUMS is not text.") from exc
+    digest = table.get(plan.asset_name)
+    if not digest:
+        raise UpdateIntegrityError(f"SHA256SUMS does not list {plan.asset_name}.")
+    return digest
+
+
+def sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+_NETWORK_ERRORS = (
+    socket.timeout, TimeoutError, ConnectionError, http.client.HTTPException,
+    urllib.error.URLError, ssl.SSLError,
+)
+
+
+def _describe(exc: BaseException | None) -> str:
+    if exc is None:
+        return "unknown error"
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return f"no data for {READ_TIMEOUT} s"
+    if isinstance(exc, urllib.error.URLError) and not isinstance(
+            exc, urllib.error.HTTPError):
+        return str(exc.reason)
+    return str(exc) or type(exc).__name__
+
+
+def _disk_error(path: str, exc: OSError) -> UpdateDiskError:
+    if exc.errno == errno.ENOSPC:
+        msg = f"Not enough disk space to save the update in {os.path.dirname(path)}."
+    elif exc.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
+        msg = f"Can't write the update to {os.path.dirname(path)} (no permission)."
     else:
-        if sys.platform == "linux":
-            subprocess.Popen(["xdg-open", os.path.dirname(downloaded_file)])
-        elif sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", downloaded_file])
+        msg = f"Can't save the update to {path}: {exc.strerror or exc}"
+    return UpdateDiskError(msg)
+
+
+def download_update(
+    url: str,
+    output_path: str,
+    progress_callback=None,
+    *,
+    expected_sha256: str,
+    cancel_event=None,
+    status_callback=None,
+    opener=None,
+    sleep=time.sleep,
+    max_stalls: int = MAX_STALLS,
+) -> str:
+    """Download *url* to *output_path*, resuming after interruptions.
+
+    The file is written to ``output_path + ".part"`` and renamed only after its
+    SHA-256 matches *expected_sha256*. After a network failure the ``.part``
+    file stays, so the next attempt continues where this one stopped. A
+    leftover ``.part`` that turns out damaged is discarded and downloaded again.
+
+    ``progress_callback(percent, downloaded_bytes, total_bytes)`` reports
+    progress; ``status_callback(text)`` reports retries and checks.
+    ``cancel_event`` is any object with ``is_set()``.
+
+    Raises an UpdateError subclass: UpdateNetworkError, UpdateDiskError,
+    UpdateIntegrityError, UpdateSignatureError or UpdateCancelled.
+    """
+    if not _is_release_url(url):
+        raise UpdateSignatureError(
+            "The update does not come from DotGhostBoard's GitHub releases."
+        )
+    expected_sha256 = (expected_sha256 or "").lower()
+    if len(expected_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_sha256):
+        raise UpdateIntegrityError("No valid SHA-256 to check the update against.")
+
+    part = output_path + ".part"
+    try:
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+    except OSError as exc:
+        raise _disk_error(output_path, exc) from exc
+
+    resumed = os.path.isfile(part) and os.path.getsize(part) > 0
+    while True:
+        _transfer(url, part, progress_callback, cancel_event, status_callback,
+                  opener, sleep, max_stalls)
+        if status_callback:
+            status_callback("Checking the download against the signed SHA-256…")
+        try:
+            actual = sha256_file(part)
+        except OSError as exc:
+            raise _disk_error(part, exc) from exc
+        if actual == expected_sha256:
+            break
+        _remove(part)
+        if not resumed:
+            raise UpdateIntegrityError(
+                "The downloaded file does not match the release's signed SHA-256. "
+                "It was deleted and nothing was installed."
+            )
+        # The partial file from an earlier attempt was bad: start clean once.
+        resumed = False
+        if status_callback:
+            status_callback("The saved partial download was damaged. Downloading it again…")
+
+    try:
+        os.chmod(part, 0o600)
+        os.replace(part, output_path)
+    except OSError as exc:
+        raise _disk_error(output_path, exc) from exc
+    return output_path
+
+
+def _transfer(url, part, progress_callback, cancel_event, status_callback,
+              opener, sleep, max_stalls) -> None:
+    """Fill *part* with the whole file, resuming and retrying as needed."""
+
+    def cancelled() -> bool:
+        return bool(cancel_event is not None and cancel_event.is_set())
+
+    def report(done: int, total: int) -> None:
+        if progress_callback and total > 0:
+            progress_callback(min(100, int(done * 100 / total)), done, total)
+
+    stalls = 0
+    last_error: BaseException | None = None
+
+    while True:
+        if cancelled():
+            raise UpdateCancelled("Download cancelled.")
+        offset = os.path.getsize(part) if os.path.isfile(part) else 0
+        progress_made = False
+        try:
+            with _open(url, offset=offset, opener=opener) as response:
+                status = getattr(response, "status", 200)
+                if status == 206 and offset:
+                    start, total = _parse_content_range(
+                        response.getheader("Content-Range", ""))
+                    if start != offset:
+                        raise UpdateIntegrityError(
+                            "The server resumed the download at the wrong place."
+                        )
+                    mode = "ab"
+                else:
+                    # A full response: start over (the server ignored Range).
+                    offset = 0
+                    length = response.getheader("Content-Length")
+                    total = int(length) if length and length.isdigit() else None
+                    mode = "wb"
+                if total is not None and total > 2 * 1024 ** 3:
+                    raise UpdateIntegrityError("The update is unexpectedly large.")
+
+                try:
+                    f = open(part, mode)  # noqa: SIM115 — closed by the with below
+                except OSError as exc:
+                    raise _disk_error(part, exc) from exc
+                with f:
+                    done = offset
+                    report(done, total or 0)
+                    while True:
+                        if cancelled():
+                            raise UpdateCancelled("Download cancelled.")
+                        chunk = response.read(CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        try:
+                            f.write(chunk)
+                        except OSError as exc:
+                            raise _disk_error(part, exc) from exc
+                        done += len(chunk)
+                        progress_made = True
+                        if total is not None and done > total:
+                            raise UpdateIntegrityError(
+                                "The download is larger than the server said."
+                            )
+                        report(done, total or 0)
+                    try:
+                        f.flush()
+                        os.fsync(f.fileno())
+                    except OSError as exc:
+                        raise _disk_error(part, exc) from exc
+
+            if total is None or done == total:
+                return
+            # The connection closed early: resume from what we have.
+            last_error = ConnectionError(
+                f"connection closed after {done} of {total} bytes")
+        except UpdateError:
+            raise
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416 and offset:
+                # Range past the end: the saved part is either already the
+                # whole file or doesn't belong to it.
+                _, size = _parse_content_range(
+                    (exc.headers or {}).get("Content-Range", "bytes */0")
+                    .replace("*/", "0-0/"))
+                if size == offset:
+                    return
+                _remove(part)
+                continue
+            if exc.code < 500 and exc.code not in (408, 429):
+                raise UpdateNetworkError(
+                    f"GitHub answered {exc.code} ({exc.reason}) for the update."
+                ) from exc
+            last_error = exc
+        except _NETWORK_ERRORS as exc:
+            last_error = exc
+        except OSError as exc:  # anything else from the socket layer
+            last_error = exc
+
+        stalls = 0 if progress_made else stalls + 1
+        if stalls >= max_stalls:
+            raise UpdateNetworkError(
+                f"The download kept stopping ({_describe(last_error)}). Check your "
+                "connection and try again; it will continue where it stopped."
+            ) from last_error
+        delay = min(2 ** max(stalls, 1) // 2, 15) or 1
+        if status_callback:
+            status_callback(
+                f"Connection interrupted ({_describe(last_error)}). "
+                f"Continuing in {delay} s…"
+            )
+        for _ in range(int(delay * 10)):
+            if cancelled():
+                raise UpdateCancelled("Download cancelled.")
+            sleep(0.1)
+
+
+def _parse_content_range(value: str) -> tuple[int, int | None]:
+    """'bytes 100-199/200' → (100, 200); total is None for '*'."""
+    try:
+        unit, rng = value.split(" ", 1)
+        span, size = rng.split("/", 1)
+        start = int(span.split("-", 1)[0])
+        if unit.lower() != "bytes":
+            raise ValueError(unit)
+        return start, (None if size.strip() == "*" else int(size))
+    except ValueError as exc:
+        raise UpdateIntegrityError(f"Bad Content-Range from server: {value!r}") from exc
+
+
+def _remove(path: str) -> None:
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+
+
+def update_file_path(asset_name: str) -> str:
+    """Where the download for *asset_name* is stored."""
+    safe = "".join(c for c in asset_name if c.isalnum() or c in "._-") or "update"
+    return os.path.join(UPDATES_DIR, safe)
+
+
+def clean_updates_dir(keep: tuple[str, ...] = ()) -> None:
+    """Remove old downloads and leftovers, except the paths in *keep*."""
+    keep_set = {os.path.abspath(p) for p in keep}
+    try:
+        names = os.listdir(UPDATES_DIR)
+    except OSError:
+        return
+    for name in names:
+        path = os.path.abspath(os.path.join(UPDATES_DIR, name))
+        if path not in keep_set and os.path.isfile(path):
+            _remove(path)
+
+
+# ─────────────────────────────────────────────
+#  Installing
+# ─────────────────────────────────────────────
+
+# Runs as root through pkexec, passed inline (never a file the user can edit).
+# It copies the package to a root-owned directory first and checks the digest
+# there, so the file can't be swapped between the check and the install.
+_DEB_INSTALL_SCRIPT = r"""
+set -eu
+src=$1
+want=$2
+work=$(mktemp -d /var/tmp/dotghostboard-update.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cp -- "$src" "$work/update.deb"
+got=$(sha256sum "$work/update.deb" | cut -d' ' -f1)
+if [ "$got" != "$want" ]; then
+    echo "SHA-256 mismatch after copying the package; not installing." >&2
+    exit 65
+fi
+pkg=$(dpkg-deb --field "$work/update.deb" Package)
+if [ "$pkg" != "dotghostboard" ]; then
+    echo "Not a DotGhostBoard package ($pkg); not installing." >&2
+    exit 66
+fi
+if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$work/update.deb"
+else
+    dpkg -i "$work/update.deb"
+fi
+rm -f -- "$src"
+"""
+
+DEB_EXIT_MESSAGES = {
+    126: "The authorisation dialog was dismissed.",
+    127: "Authorisation failed or pkexec is not available.",
+    65: "The package changed after it was checked, so it was not installed.",
+    66: "The file is not a DotGhostBoard package, so it was not installed.",
+}
+
+
+def deb_install_command(deb_path: str, sha256: str) -> list[str]:
+    """pkexec command that verifies and installs *deb_path* as root."""
+    return ["pkexec", "/bin/sh", "-c", _DEB_INSTALL_SCRIPT,
+            "dotghostboard-update", os.path.abspath(deb_path), sha256.lower()]
+
+
+def replace_appimage(new_path: str, current_path: str, sha256: str) -> str:
+    """Swap the running AppImage for *new_path* atomically.
+
+    Verifies the digest again, copies the new file next to the current one,
+    keeps the current one as ``<name>.old`` and renames the new one into place
+    (the running process keeps its open copy). Returns the backup path.
+    """
+    if sha256_file(new_path) != sha256.lower():
+        raise UpdateIntegrityError("The AppImage changed after it was checked.")
+    target_dir = os.path.dirname(os.path.abspath(current_path))
+    if not os.access(target_dir, os.W_OK):
+        raise UpdateDiskError(
+            f"Can't replace the AppImage: {target_dir} is not writable. "
+            "Move the AppImage to a folder you own, or download it manually."
+        )
+    backup = current_path + ".old"
+    fd, tmp = tempfile.mkstemp(prefix=".dotghostboard-update-", dir=target_dir)
+    try:
+        with os.fdopen(fd, "wb") as out, open(new_path, "rb") as src:
+            shutil.copyfileobj(src, out, 1024 * 1024)
+            out.flush()
+            os.fsync(out.fileno())
+        os.chmod(tmp, 0o755)
+        if sha256_file(tmp) != sha256.lower():
+            raise UpdateIntegrityError("The copied AppImage does not match its SHA-256.")
+        _remove(backup)
+        try:
+            os.link(current_path, backup)
+        except OSError:
+            shutil.copy2(current_path, backup)
+        os.replace(tmp, current_path)
+    except OSError as exc:
+        _remove(tmp)
+        raise _disk_error(current_path, exc) from exc
+    except Exception:
+        _remove(tmp)
+        raise
+    _remove(new_path)
+    return backup
+
+
+def schedule_restart(command: list[str], pid: int | None = None) -> None:
+    """Start *command* once process *pid* (default: this one) has exited.
+
+    Starting it right away would lose the race for the single-instance lock:
+    the new process would hand off to this one and exit just before this one
+    quits, leaving nothing running.
+    """
+    pid = pid or os.getpid()
+    waiter = (
+        'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; '
+        'shift; exec "$@"'
+    )
+    subprocess.Popen(
+        ["/bin/sh", "-c", waiter, "dotghostboard-restart", str(pid), *command],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True,
+    )

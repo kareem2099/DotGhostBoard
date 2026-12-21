@@ -13,15 +13,20 @@ Shown after download completes. Features:
 
 import os
 import sys
-import hashlib
-from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QFrame, QTextEdit, QProgressBar,
-    QSizePolicy
-)
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QThread
-from PyQt6.QtGui import QFont
 
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QTextEdit,
+    QVBoxLayout,
+)
 
 # ─────────────────────────────────────────────
 #  Helpers
@@ -39,17 +44,6 @@ def _human_size(path: str) -> str:
         return "unknown"
 
 
-def _sha256(path: str) -> str:
-    try:
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(65536), b""):
-                h.update(chunk)
-        return h.hexdigest()
-    except OSError:
-        return "error"
-
-
 # ─────────────────────────────────────────────
 #  Install Worker
 # ─────────────────────────────────────────────
@@ -59,132 +53,105 @@ class InstallWorker(QThread):
     log_line = pyqtSignal(str)
     finished = pyqtSignal(bool, str)   # (success, error_msg)
 
-    def __init__(self, downloaded_file: str, asset_url: str):
+    def __init__(self, downloaded_file: str, asset_url: str,
+                 expected_sha256: str):
         super().__init__()
         self.downloaded_file = downloaded_file
         self.asset_url = asset_url
+        self.expected_sha256 = (expected_sha256 or "").lower()
 
     def run(self):
-        import shlex
-        import shutil
-        import stat
         import subprocess
+
+        from core.updater import (
+            DEB_EXIT_MESSAGES,
+            UpdateError,
+            deb_install_command,
+            replace_appimage,
+            sha256_file,
+        )
 
         def log(msg: str):
             self.log_line.emit(msg)
 
-        ext = os.path.splitext(self.downloaded_file)[1].lower()
+        name = os.path.basename(self.downloaded_file).lower()
 
         try:
             # ── Verification ─────────────────────────────────────────────────
             log("► Verifying downloaded file…")
             if not os.path.isfile(self.downloaded_file):
                 raise RuntimeError(f"File not found: {self.downloaded_file}")
-            size = _human_size(self.downloaded_file)
-            sha = _sha256(self.downloaded_file)
-            log(f"  Size   : {size}")
-            log(f"  SHA-256: {sha[:32]}…")
-            log("  Status : OK ✓")
+            if len(self.expected_sha256) != 64:
+                raise RuntimeError("No signed SHA-256 to check the file against.")
+            actual = sha256_file(self.downloaded_file)
+            log(f"  Size     : {_human_size(self.downloaded_file)}")
+            log(f"  SHA-256  : {actual}")
+            log(f"  Expected : {self.expected_sha256}  (signed SHA256SUMS)")
+            if actual != self.expected_sha256:
+                log("  Status   : MISMATCH ✗")
+                raise RuntimeError(
+                    "The file does not match the signed SHA-256; not installing."
+                )
+            log("  Status   : verified ✓")
             log("")
 
             # ── DEB ──────────────────────────────────────────────────────────
-            if ext == ".deb" or self.asset_url.lower().endswith(".deb"):
+            if name.endswith(".deb"):
                 log("► Package type  : DEB (.deb)")
-                fname = os.path.basename(self.downloaded_file)
-                log(f"► Package path  : {fname}")
-                log("")
-                log("► Writing install script…")
-
-                safe_path = shlex.quote(self.downloaded_file)
-                updates_dir = os.path.expanduser(
-                    "~/.local/share/dotghostboard/updates"
-                )
-                os.makedirs(updates_dir, exist_ok=True)
-                script_path = os.path.join(
-                    updates_dir, "dotghostboard_install.sh"
-                )
-
-                with open(script_path, "w") as f:
-                    f.write("#!/bin/sh\n")
-                    f.write(f"dpkg -i {safe_path}\n")
-                    f.write(f"rm -f {safe_path}\n")
-                    f.write('rm -f "$0"\n')
-                os.chmod(script_path, 0o755)
-
-                log(f"  Script : {script_path}")
-                log("")
-                log("► Requesting elevated privileges via pkexec…")
+                log("► Requesting administrator rights via pkexec…")
                 log("  [A system authorisation dialog will appear]")
+                log("  The package is copied to a root-only folder and")
+                log("  checked again there before it is installed.")
                 log("")
 
                 result = subprocess.run(
-                    ["pkexec", script_path],
-                    capture_output=True, text=True
+                    deb_install_command(
+                        self.downloaded_file, self.expected_sha256
+                    ),
+                    check=False, capture_output=True, text=True,
                 )
-
-                if result.stdout:
-                    for line in result.stdout.strip().splitlines():
-                        log(f"  {line}")
-                if result.stderr:
-                    for line in result.stderr.strip().splitlines():
-                        log(f"  [stderr] {line}")
-
+                for line in (result.stdout or "").strip().splitlines():
+                    log(f"  {line}")
+                for line in (result.stderr or "").strip().splitlines():
+                    log(f"  [stderr] {line}")
                 log("")
                 if result.returncode == 0:
                     log("✓ Package installed successfully!")
-                    log("✓ Temporary files removed.")
-                    log("")
-                    log("► System is ready — restart to activate the update.")
+                    log("► Restart to start the new version.")
                     self.finished.emit(True, "")
                 else:
-                    msg = f"pkexec returned exit code {result.returncode}"
-                    if result.returncode == 126:
-                        msg += " (authorisation denied)"
-                    elif result.returncode == 127:
-                        msg += (
-                            " (pkexec not found — run: sudo chmod 4755 "
-                            "/usr/bin/pkexec)"
-                        )
+                    msg = DEB_EXIT_MESSAGES.get(
+                        result.returncode,
+                        f"The installer exited with code {result.returncode}.",
+                    )
                     log(f"✗ Installation failed: {msg}")
                     self.finished.emit(False, msg)
 
             # ── AppImage ─────────────────────────────────────────────────────
-            elif (
-                ext == ".appimage"
-                or self.asset_url.lower().endswith(".appimage")
-            ):
+            elif name.endswith(".appimage"):
                 log("► Package type : AppImage")
-                new_bin = os.path.basename(self.downloaded_file)
-                log(f"► New binary   : {new_bin}")
-                log("")
-
                 current = os.environ.get("APPIMAGE")
                 if not current:
-                    raise RuntimeError("$APPIMAGE env var not set.")
-
-                log(f"► Current path : {current}")
-                old_file = current + ".old"
-                if os.path.exists(old_file):
-                    os.remove(old_file)
-                    log("► Removed stale backup.")
-
-                log("► Swapping binary…")
-                os.rename(current, old_file)
-                shutil.move(self.downloaded_file, current)
-
-                st = os.stat(current)
-                os.chmod(current, st.st_mode | stat.S_IEXEC)
-                log("► Permissions set (+x)")
+                    raise RuntimeError(
+                        "Not running from an AppImage ($APPIMAGE is not set)."
+                    )
+                log(f"► Current file : {current}")
+                log("► Replacing the AppImage…")
+                backup = replace_appimage(
+                    self.downloaded_file, current, self.expected_sha256
+                )
+                log(f"► Previous version kept as {os.path.basename(backup)}")
                 log("")
                 log("✓ AppImage updated successfully!")
-                log("► Restarting application…")
                 self.finished.emit(True, "")
 
             else:
-                log(f"✗ Unknown file type: {ext}")
-                self.finished.emit(False, f"Unknown update type: {ext}")
+                msg = (f"{os.path.basename(self.downloaded_file)} can't be "
+                       "installed automatically; install it manually.")
+                log(f"✗ {msg}")
+                self.finished.emit(False, msg)
 
-        except Exception as exc:
+        except (UpdateError, RuntimeError, OSError) as exc:
             log("")
             log(f"✗ Error: {exc}")
             self.finished.emit(False, str(exc))
@@ -293,6 +260,22 @@ QLabel#TitleBar {
 """
 
 
+def _restart_command() -> list[str]:
+    """How to start DotGhostBoard again once this process has exited."""
+    appimage = os.environ.get("APPIMAGE")
+    if appimage and os.path.isfile(appimage):
+        return [appimage]
+    for candidate in (
+        "/usr/bin/dotghostboard",
+        "/opt/dotghostboard/dotghostboard.sh",
+    ):
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return [candidate]
+    if getattr(sys, "frozen", False):
+        return [sys.executable]
+    return [sys.executable, *sys.argv]
+
+
 class UpdateLogScreen(QDialog):
     """Terminal-style install log screen shown after download completes."""
 
@@ -301,6 +284,7 @@ class UpdateLogScreen(QDialog):
         downloaded_file: str,
         asset_url: str,
         new_version: str,
+        expected_sha256: str = "",
         current_version: str = "",
         release_notes: str = "",
         parent=None,
@@ -308,6 +292,7 @@ class UpdateLogScreen(QDialog):
         super().__init__(parent)
         self.downloaded_file = downloaded_file
         self.asset_url = asset_url
+        self.expected_sha256 = expected_sha256
         self.new_version = new_version
         self.current_version = current_version or "current"
         self.release_notes = release_notes or "_No release notes provided._"
@@ -563,7 +548,9 @@ class UpdateLogScreen(QDialog):
 
     def _start_install(self):
         self.status_lbl.setText("● Installing…")
-        self._worker = InstallWorker(self.downloaded_file, self.asset_url)
+        self._worker = InstallWorker(
+            self.downloaded_file, self.asset_url, self.expected_sha256
+        )
         self._worker.log_line.connect(self._append)
         self._worker.finished.connect(self._on_finished)
         self._worker.start()
@@ -617,33 +604,11 @@ class UpdateLogScreen(QDialog):
 
         self.accept()
 
-        appimage = os.environ.get("APPIMAGE")
-        if appimage and os.path.isfile(appimage):
-            try:
-                os.execv(appimage, [appimage] + sys.argv[1:])
-            except Exception:
-                pass
-
-        launcher = None
-        for candidate in (
-            "/usr/bin/dotghostboard",
-            "/opt/dotghostboard/dotghostboard.sh",
-        ):
-            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
-                launcher = candidate
-                break
-
-        import subprocess
-        if launcher:
-            try:
-                subprocess.Popen([launcher])
-            except Exception:
-                pass
-        elif sys.argv and os.path.isfile(sys.argv[0]):
-            try:
-                subprocess.Popen([sys.executable] + sys.argv, cwd=os.getcwd())
-            except Exception:
-                pass
+        from core.updater import schedule_restart
+        try:
+            schedule_restart(_restart_command())
+        except OSError as exc:
+            print(f"[Updater] Could not schedule the restart: {exc}")
 
         from PyQt6.QtWidgets import QApplication
         app = QApplication.instance()

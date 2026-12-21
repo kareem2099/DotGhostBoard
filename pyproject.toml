@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dotghostboard"
-version = "2.1.5"
+version = "2.2.0"
 
 description = "Advanced clipboard manager for Linux — DotSuite"
 readme = "README.md"
@@ -31,6 +31,7 @@ dependencies = [
     "Pillow>=11.3",
     "pillow-heif>=1.0",
     "qrcode>=8.2",
+    "zxing-cpp>=3.2",
     "cryptography>=44",
     "packaging",
     "zeroconf",

@@ -1,6 +1,6 @@
-# Vault security model (v2.1.4)
+# Vault security model (v2.2.0)
 
-This describes the v2.1.4 source. Earlier release packages retain their original behavior. No claim
+This describes the v2.2.0 source. Earlier release packages retain their original behavior. No claim
 of an independent security audit or protection against every attack is made.
 
 ## Encryption and password modes
@@ -102,6 +102,37 @@ every record, up to three previous values, private metadata, expiry, and an expo
 timestamp. Export aborts if encrypted content cannot be read. Version 1 backups
 (PBKDF2-HMAC-SHA256, 100,000 rounds) remain importable, including older short
 passphrases. Exporting a new backup does not strengthen existing backup files.
+
+## Authenticator (2FA) and the QR bridge
+
+2FA accounts are ordinary Vault records in the `2fa` category whose secret is the
+account's canonical `otpauth://` link, so they are encrypted, locked, backed up and
+restored like any other record. Codes are computed in memory. A copied code is kept
+out of clipboard history and paired-device sync, and is cleared once it stops being
+valid. Favorites and coverage-check exclusions are stored as record IDs and site
+names in Vault metadata, never as secrets.
+
+Secrets that leave the app (an account's QR code, the encrypted export, Send to
+phone) require the Vault password again even while the Vault is open. A success is
+remembered for 120 seconds; three wrong passwords lock the Vault. The check compares
+the password with the stored credential without changing anything.
+
+The encrypted export uses Aegis's format: scrypt (N=2^15, r=8, p=1) wraps a random
+master key with AES-256-GCM, and the file is written with mode 0600. Its strength is
+that of the export password the user chooses (at least 8 characters).
+
+The QR bridge (`docs/mobile/qr-bridge.md`) moves Vault items between this app and
+DotGhostBoard for Android with no network. A random 10-character transfer code (50
+bits) is shown on the sending device and typed on the receiving one; it never
+appears in the QR codes. The key is scrypt(code, random 16-byte salt, N=2^15, r=8,
+p=1), the payload is AES-256-GCM with the transfer ID as associated data, and a
+receiver refuses transfers older than 10 minutes. Anyone who photographs the QR
+codes and learns the code within that window can read the transfer, so both should
+be kept private. Webcam frames are decoded in memory and dropped.
+
+Implementation: `core/security/totp.py`, `core/security/otp_import.py`,
+`core/security/otp_export.py`, `core/security/qr_bridge.py`,
+`core/security/vault/authenticator.py` and `ui/vault/vault_controller.py`.
 
 ## Visible information and remaining limits
 

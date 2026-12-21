@@ -44,6 +44,16 @@ class VaultService:
         self._recognition_stamp = None
         self._recognition_count = -1
         self._recovery = None
+        self._authenticator = None
+
+    @property
+    def authenticator(self):
+        """2FA accounts kept in this Vault (category ``2fa``)."""
+        if self._authenticator is None:
+            from core.security.vault.authenticator import Authenticator
+
+            self._authenticator = Authenticator(self)
+        return self._authenticator
 
     @property
     def media(self):
@@ -120,6 +130,16 @@ class VaultService:
             self.lock()
             return False
 
+    def confirm_password(self, password) -> bool:
+        """Check the Vault password again while unlocked (before revealing
+        2FA secrets). Nothing is locked, reopened or written."""
+        if not self.is_unlocked or not password:
+            return False
+        try:
+            return self._credentials.opens(password, self._vault_dek)
+        except Exception:  # noqa: BLE001 - any failure is "not confirmed"
+            return False
+
     @guarded
     def unlock_with_key(self, vault_kek):
         self.lock()
@@ -186,6 +206,8 @@ class VaultService:
         self._reset_recognition()
 
     def lock(self):
+        if self._authenticator is not None:
+            self._authenticator.clear()
         if self._recovery is not None:
             self._recovery.lock()
         if self._vault_dek is not None:

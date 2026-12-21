@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "description": "Shared TOTP/HOTP vectors for DotGhostBoard (Linux) and DotGhostBoard-Android. TOTP cases are RFC 6238 Appendix B. Links are parsed, written back canonically, and checked at 'time'. Steam Guard cases (encoder=steam) use the 26-character Steam alphabet; vectors from the ValvePython/steam tests.",
+  "totp": [
+    {
+      "time": 59,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "94287082"
+    },
+    {
+      "time": 59,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "46119246"
+    },
+    {
+      "time": 59,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "90693936"
+    },
+    {
+      "time": 1111111109,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "07081804"
+    },
+    {
+      "time": 1111111109,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "68084774"
+    },
+    {
+      "time": 1111111109,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "25091201"
+    },
+    {
+      "time": 1111111111,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "14050471"
+    },
+    {
+      "time": 1111111111,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "67062674"
+    },
+    {
+      "time": 1111111111,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "99943326"
+    },
+    {
+      "time": 1234567890,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "89005924"
+    },
+    {
+      "time": 1234567890,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "91819424"
+    },
+    {
+      "time": 1234567890,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "93441116"
+    },
+    {
+      "time": 2000000000,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "69279037"
+    },
+    {
+      "time": 2000000000,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "90698825"
+    },
+    {
+      "time": 2000000000,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "38618901"
+    },
+    {
+      "time": 20000000000,
+      "algorithm": "SHA1",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "code": "65353130"
+    },
+    {
+      "time": 20000000000,
+      "algorithm": "SHA256",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "3132333435363738393031323334353637383930313233343536373839303132",
+      "code": "77737706"
+    },
+    {
+      "time": 20000000000,
+      "algorithm": "SHA512",
+      "digits": 8,
+      "period": 30,
+      "secret_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334",
+      "code": "47863826"
+    }
+  ],
+  "links": [
+    {
+      "uri": "otpauth://totp/ACME%20Co:john.doe@email.com?secret=HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ&issuer=ACME%20Co&algorithm=SHA1&digits=6&period=30",
+      "issuer": "ACME Co",
+      "account": "john.doe@email.com",
+      "secret_hex": "3dc6caa4824a6d288767b2331e20b43166cb85d9",
+      "canonical": "otpauth://totp/ACME%20Co:john.doe@email.com?secret=HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ&issuer=ACME%20Co&algorithm=SHA1&digits=6&period=30",
+      "time": 1700000000,
+      "code": "825131"
+    },
+    {
+      "uri": "otpauth://totp/alice@example.com?secret=JBSWY3DPEHPK3PXP",
+      "issuer": "",
+      "account": "alice@example.com",
+      "secret_hex": "48656c6c6f21deadbeef",
+      "canonical": "otpauth://totp/alice@example.com?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30",
+      "time": 1700000000,
+      "code": "324550"
+    },
+    {
+      "uri": "otpauth://totp/Example:bob?secret=jbsw%20y3dp%20ehpk%203pxp&issuer=Example&algorithm=SHA256&digits=8&period=60",
+      "issuer": "Example",
+      "account": "bob",
+      "secret_hex": "48656c6c6f21deadbeef",
+      "canonical": "otpauth://totp/Example:bob?secret=JBSWY3DPEHPK3PXP&issuer=Example&algorithm=SHA256&digits=8&period=60",
+      "time": 1700000000,
+      "code": "71205722"
+    },
+    {
+      "uri": "otpauth://totp/B%C3%A4nk:k%C3%A4reem?secret=GEZDGNBVGY3TQOJQ&issuer=B%C3%A4nk&algorithm=SHA512&digits=7",
+      "issuer": "Bänk",
+      "account": "käreem",
+      "secret_hex": "31323334353637383930",
+      "canonical": "otpauth://totp/B%C3%A4nk:k%C3%A4reem?secret=GEZDGNBVGY3TQOJQ&issuer=B%C3%A4nk&algorithm=SHA512&digits=7&period=30",
+      "time": 1700000000,
+      "code": "5976548"
+    },
+    {
+      "uri": "otpauth://hotp/Counter:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=5",
+      "issuer": "Counter",
+      "account": "test",
+      "secret_hex": "3132333435363738393031323334353637383930",
+      "canonical": "otpauth://hotp/Counter:test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Counter&algorithm=SHA1&digits=6&counter=5",
+      "counter_code": "254676"
+    }
+  ],
+  "invalid_links": [
+    "otpauth://totp/x",
+    "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&encoder=yandex",
+    "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&digits=4",
+    "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=MD5",
+    "otpauth://totp/x?secret=MFRA",
+    "otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP",
+    "otpauth://totp/x?secret=JBSW1DPE"
+  ],
+  "steam": [
+    {
+      "time": 3000030,
+      "secret_hex": "73757065726475706572736563726574",
+      "code": "YRGQJ"
+    },
+    {
+      "time": 3000029,
+      "secret_hex": "73757065726475706572736563726574",
+      "code": "94R9D"
+    }
+  ],
+  "steam_links": [
+    {
+      "uri": "otpauth://steam/Steam:gamer?secret=ON2XAZLSMR2XAZLSONSWG4TFOQ",
+      "canonical": "otpauth://totp/Steam:gamer?secret=ON2XAZLSMR2XAZLSONSWG4TFOQ&issuer=Steam&algorithm=SHA1&digits=5&period=30&encoder=steam",
+      "time": 3000030,
+      "code": "YRGQJ"
+    }
+  ]
+}
