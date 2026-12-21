@@ -1,6 +1,6 @@
 # 👻 DotGhostBoard
 
-> Advanced clipboard manager for Kali Linux — part of the [**DotSuite**](https://dotsuite.dev/en) toolkit. **[Product page](https://dotsuite.dev/en/product/dotghostboard)**
+> **Clipboard, Vault & 2FA** for Linux — encrypted and offline. Part of the [**DotSuite**](https://dotsuite.dev/en) toolkit. **[Product page](https://dotsuite.dev/en/product/dotghostboard)**
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
 
@@ -9,7 +9,7 @@
 ![Python](https://img.shields.io/badge/python-3.11+-238636?style=flat-square&labelColor=0f0f0f)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.6+-238636?style=flat-square&labelColor=0f0f0f)
 ![Platform](https://img.shields.io/badge/platform-Linux-238636?style=flat-square&labelColor=0f0f0f)
-![Tests](https://img.shields.io/badge/tests-941%20passed-238636?style=flat-square&labelColor=0f0f0f)
+![Tests](https://img.shields.io/badge/tests-1124%20passed-238636?style=flat-square&labelColor=0f0f0f)
 ![License](https://img.shields.io/badge/license-Apache--2.0-238636?style=flat-square&labelColor=0f0f0f)
 
 ## Contents

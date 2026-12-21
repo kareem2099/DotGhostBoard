@@ -53,7 +53,7 @@ cat > "$PKG_DIR/usr/share/applications/dotghostboard.desktop" << 'EOF'
 [Desktop Entry]
 Type=Application
 Name=DotGhostBoard
-Comment=Advanced encrypted clipboard manager for Linux — DotSuite
+Comment=Clipboard, Vault & 2FA for Linux — DotSuite
 Exec=/usr/bin/dotghostboard
 Icon=dotghostboard
 Categories=Utility;
@@ -72,7 +72,7 @@ ARCH_PKGVER="$(format_arch_pkgver "$VERSION")"
 cat > "$PKG_DIR/.PKGINFO" << EOF
 pkgname = ${APP_NAME}
 pkgver = ${ARCH_PKGVER}-${REL}
-pkgdesc = Advanced encrypted clipboard manager for Linux (Nexus v${VERSION})
+pkgdesc = Clipboard, Vault & 2FA for Linux (v${VERSION})
 url = https://github.com/kareem2099/DotGhostBoard
 builddate = ${BUILDDATE}
 packager = FreeRave <kareem209907@gmail.com>
@@ -118,7 +118,7 @@ pkgname=${APP_NAME}
 pkgver=${ARCH_PKGVER}
 _upstream_ver=${VERSION}
 pkgrel=${REL}
-pkgdesc="Advanced encrypted clipboard manager for Linux — DotSuite"
+pkgdesc="Clipboard, Vault & 2FA for Linux — DotSuite"
 arch=('x86_64')
 url="https://github.com/kareem2099/DotGhostBoard"
 license=('Apache-2.0')

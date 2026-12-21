@@ -59,7 +59,7 @@ cat > "$APPDIR/dotghostboard.desktop" << 'DESKTOP'
 Type=Application
 Name=DotGhostBoard
 GenericName=Clipboard Manager
-Comment=Advanced clipboard manager for Linux — DotSuite
+Comment=Clipboard, Vault & 2FA for Linux — DotSuite
 Exec=dotghostboard-app
 Icon=dotghostboard
 Categories=Utility;

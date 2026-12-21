@@ -57,7 +57,7 @@ cat > "$PKG_DIR/usr/share/applications/dotghostboard.desktop" << EOF
 [Desktop Entry]
 Type=Application
 Name=DotGhostBoard
-Comment=Advanced clipboard manager for Linux — DotSuite
+Comment=Clipboard, Vault & 2FA for Linux — DotSuite
 Exec=/usr/bin/dotghostboard
 Icon=dotghostboard
 Categories=Utility;
@@ -81,7 +81,7 @@ Architecture: amd64
 Depends: python3, libgl1, libxcb1, libxkbcommon0, libxcb-xinerama0, libxcb-cursor0, gpgv
 Recommends: pkexec | policykit-1
 Maintainer: FreeRave <kareem209907@gmail.com>
-Description: Advanced clipboard manager for Linux (v${VERSION})
+Description: Clipboard, Vault & 2FA for Linux (v${VERSION})
  Built with PyQt6 and AES-256 encryption. Part of the DotSuite tools.
 EOF
 
