@@ -11,6 +11,26 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.2.1] — 2026-12-22 — *Sentinel (Webcam scan)*
+
+### Added
+
+- **Scan with webcam** in **+ Add 2FA**: hold a QR code up to the computer's camera.
+  This is the way to move from Google Authenticator, whose **Transfer accounts → Export**
+  screen usually can't be screenshotted: show each of its QR codes to the camera, and the
+  dialog waits until it has read all of them. Frames are decoded in memory and never saved.
+
+### Fixed
+
+- **Receive from phone no longer crashes** when the webcam finishes reading the transfer.
+  The camera was stopped inside its own frame callback, and Qt's V4L2 backend kept using
+  the frame's buffer afterwards. Both webcam dialogs now stop the camera after the frame
+  is done, and the new dialog draws its own preview instead of using `QVideoWidget`.
+- Button labels with "&" ("Generate & Fill", "Photos & videos") show the "&" again
+  instead of underlining the next letter.
+
+---
+
 ## [2.2.0] — 2026-12-21 — *Sentinel (Built-in Authenticator)*
 
 ### Added

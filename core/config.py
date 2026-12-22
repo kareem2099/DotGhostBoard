@@ -3,7 +3,7 @@
 import os
 import sys
 
-APP_VERSION = "v2.2.0"
+APP_VERSION = "v2.2.1"
 APP_CODENAME = "Sentinel"
 
 GITHUB_REPO = "kareem2099/DotGhostBoard"

@@ -341,7 +341,7 @@ class ReceiveFromPhoneDialog(QDialog):
             texts = decode_texts(image)
         except QrUnavailable as exc:
             self._no_camera(str(exc))
-            self._stop()
+            QTimer.singleShot(0, self._stop)   # see feed_text
             return
         except ValueError:
             return
@@ -360,7 +360,9 @@ class ReceiveFromPhoneDialog(QDialog):
         if self.receiver.complete:
             self.status.setText(f"✓ All {self.receiver.total} parts received. "
                                 "Type the transfer code from the phone.")
-            self._stop()
+            # Never stop the camera inside its own frame callback: Qt's V4L2
+            # backend keeps using the frame's buffer after it returns (crash).
+            QTimer.singleShot(0, self._stop)
             self.code_edit.setFocus()
         else:
             self.status.setText(f"Received {self.receiver.received} of "

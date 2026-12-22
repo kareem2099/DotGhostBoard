@@ -107,18 +107,26 @@ class AddOtpDialog(QDialog):
         self.file_btn.setToolTip(
             "QR image, Google Authenticator transfer, Aegis, 2FAS, Bitwarden "
             "or a text file of otpauth:// links")
+        self.webcam_btn = QPushButton("🎥  Scan with webcam")
+        self.webcam_btn.setToolTip(
+            "Hold a QR code up to the camera, such as Google Authenticator's "
+            "Transfer accounts → Export screen on your phone")
         self.manual_btn = QPushButton("⌨️  Enter key manually")
-        for i, btn in enumerate((self.scan_btn, self.paste_btn, self.file_btn,
-                                 self.manual_btn)):
+        for i, btn in enumerate((self.scan_btn, self.webcam_btn, self.paste_btn,
+                                 self.file_btn)):
             btn.setMinimumHeight(40)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             sources.addWidget(btn, i // 2, i % 2)
+        self.manual_btn.setMinimumHeight(40)
+        self.manual_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        sources.addWidget(self.manual_btn, 2, 0, 1, 2)
         self.scan_btn.clicked.connect(self._start_scan)
+        self.webcam_btn.clicked.connect(lambda: self._start_webcam())
         self.paste_btn.clicked.connect(self._paste)
         self.file_btn.clicked.connect(self._open_file)
         self.manual_btn.clicked.connect(lambda: self.stack.setCurrentIndex(PAGE_MANUAL))
         if not qr_scan.available():
-            for btn in (self.scan_btn,):
+            for btn in (self.scan_btn, self.webcam_btn):
                 btn.setToolTip("QR reading isn't available in this build.")
         root.addLayout(sources)
 
@@ -152,7 +160,8 @@ class AddOtpDialog(QDialog):
             "When a site shows a QR code for an “authenticator app”, choose "
             "<b>Scan QR on screen</b>.<br><br>"
             "Moving from Google Authenticator: open it, choose "
-            "<b>Transfer accounts → Export</b>, and scan each QR code it shows.<br>"
+            "<b>Transfer accounts → Export</b>, then use <b>Scan with webcam</b> "
+            "and hold each of its QR codes up to the camera.<br>"
             "Microsoft accounts: pick <b>“use a different authenticator app”</b> "
             "when you turn on two-step verification.")
         page.setWordWrap(True)
@@ -455,6 +464,39 @@ class AddOtpDialog(QDialog):
         self.scan_btn.setEnabled(True)
         self._bring_back()
         self._say(reason or "Screen capture cancelled.", error=bool(reason))
+
+    def _start_webcam(self, dialog_cls=None) -> None:
+        # Called from the button through a lambda: clicked(bool) must not
+        # land in dialog_cls.
+        if not qr_scan.available():
+            self._say("QR reading isn't available in this build. Use Enter key "
+                      "manually instead.", error=True)
+            return
+        if dialog_cls is None:
+            from ui.vault.webcam_qr import WebcamQrDialog as dialog_cls
+        dialog_cls(self.take_webcam_text, self).exec()
+
+    def take_webcam_text(self, text: str) -> tuple[str, bool]:
+        """Handle one QR code read by the webcam: (message, all done?)."""
+        from core.security import qr_bridge
+
+        text = text.strip()
+        if qr_bridge.looks_like_part(text):
+            return ("That's a DotGhostBoard phone transfer. Close this and use "
+                    "2FA → ⋯ → Receive from phone.", False)
+        if not looks_like_otpauth(text):
+            return "That QR code isn't a 2FA code. Show the authenticator's QR code.", False
+        before = len(self._found)
+        self._take_text(text, "the camera")
+        message = self.status.text()
+        missing = (self._batch_size - len(self._batches_seen)
+                   if self._batch_size > 1 else 0)
+        if missing > 0:
+            return (f"✓ Read {len(self._batches_seen)} of {self._batch_size} "
+                    "Google Authenticator QR codes. Show the next one.", False)
+        if len(self._found) > before:
+            return "✓ " + message, True
+        return message, False
 
     def _bring_back(self) -> None:
         self.raise_()

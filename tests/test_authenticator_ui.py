@@ -438,3 +438,141 @@ def test_saving_a_key_offers_2fa(controller, monkeypatch):
     # passwords and ordinary text are never asked about
     assert panel._offer_otp_instead("pw", "MFRGGZDFMZTWQ2LK", "password") is False
     assert panel._offer_otp_instead("note", "hello there", "note") is False
+
+
+# ── Scan with webcam ──
+
+def test_add_dialog_webcam_reads_link_and_finishes(controller):
+    from ui.vault.otp_add_dialog import PAGE_REVIEW, AddOtpDialog
+
+    dlg = AddOtpDialog(controller)
+    message, finished = dlg.take_webcam_text(to_otpauth(GOOGLE))
+    assert finished and message.startswith("✓")
+    assert dlg.stack.currentIndex() == PAGE_REVIEW and dlg._found == [GOOGLE]
+
+
+def test_add_dialog_webcam_waits_for_every_google_transfer_code(controller):
+    from tests.test_totp import _migration
+    from ui.vault.otp_add_dialog import AddOtpDialog
+
+    first = _migration([{1: b"0123456789", 2: "GitHub:kareem2099", 3: "GitHub"}],
+                       batch_size=2, batch_index=0)
+    second = _migration([{1: b"abcdefghij", 2: "Google:freerave", 3: "Google"}],
+                        batch_size=2, batch_index=1)
+    dlg = AddOtpDialog(controller)
+    message, finished = dlg.take_webcam_text(first)
+    assert not finished and "1 of 2" in message
+    message, finished = dlg.take_webcam_text(second)
+    assert finished
+    assert [a.issuer for a in dlg._found] == ["GitHub", "Google"]
+
+
+def test_add_dialog_webcam_explains_wrong_codes(controller):
+    from core.security import qr_bridge
+    from ui.vault.otp_add_dialog import AddOtpDialog
+
+    dlg = AddOtpDialog(controller)
+    message, finished = dlg.take_webcam_text("https://example.com")
+    assert not finished and "isn't a 2FA code" in message
+    # A bare key is not accepted from the camera (no name to go with it).
+    message, finished = dlg.take_webcam_text("JBSWY3DPEHPK3PXP")
+    assert not finished and dlg._found == []
+    message, finished = dlg.take_webcam_text(qr_bridge.PREFIX + ":1/3:abc")
+    assert not finished and "Receive from phone" in message
+
+
+def test_webcam_dialog_reads_each_qr_once_and_closes(controller, qapp):
+    from PyQt6.QtTest import QTest
+    from ui.vault.webcam_qr import CLOSE_DELAY_MS, WebcamQrDialog
+
+    seen = []
+
+    def on_text(text):
+        seen.append(text)
+        return "✓ Found it.", True
+
+    buf = io.BytesIO()
+    qrcode.make(to_otpauth(GH)).save(buf, format="PNG")
+    image = QImage.fromData(buf.getvalue(), "PNG")
+    dlg = WebcamQrDialog(on_text, use_camera=False)
+    dlg.show()
+    dlg.feed_image(image)
+    dlg.feed_image(image)          # the same frame again is ignored
+    assert seen == [to_otpauth(GH)] and dlg.status.text() == "✓ Found it."
+    QTest.qWait(CLOSE_DELAY_MS + 200)
+    assert not dlg.isVisible() and dlg.result() == dlg.DialogCode.Accepted
+    assert dlg._seen == set()      # QR texts (secrets) are not kept
+
+
+def test_webcam_dialog_keeps_scanning_until_finished(qapp):
+    from ui.vault.webcam_qr import WebcamQrDialog
+
+    replies = iter([("Show the next one.", False), ("✓ Done.", True)])
+    dlg = WebcamQrDialog(lambda text: next(replies), use_camera=False)
+    dlg.feed_text("otpauth-migration://offline?data=a")
+    assert not dlg.finished_scan and dlg.status.text() == "Show the next one."
+    dlg.feed_text("otpauth-migration://offline?data=b")
+    assert dlg.finished_scan
+    dlg.feed_text("otpauth-migration://offline?data=c")   # ignored after finishing
+    assert dlg.status.text() == "✓ Done."
+
+
+def test_add_dialog_webcam_button_opens_camera_dialog(controller):
+    from ui.vault.otp_add_dialog import AddOtpDialog
+
+    opened = []
+
+    class FakeDialog:
+        def __init__(self, on_text, parent):
+            opened.append((on_text, parent))
+
+        def exec(self):
+            return 0
+
+    dlg = AddOtpDialog(controller)
+    dlg._start_webcam(dialog_cls=FakeDialog)
+    assert opened and opened[0][1] is dlg
+    assert opened[0][0] == dlg.take_webcam_text
+
+
+def test_add_dialog_webcam_button_click_opens_dialog(controller, monkeypatch):
+    import ui.vault.webcam_qr as webcam_qr
+    from ui.vault.otp_add_dialog import AddOtpDialog
+
+    opened = []
+
+    class FakeDialog:
+        def __init__(self, on_text, parent):
+            opened.append(parent)
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(webcam_qr, "WebcamQrDialog", FakeDialog)
+    dlg = AddOtpDialog(controller)
+    dlg.webcam_btn.click()          # the real signal, which passes checked=False
+    assert opened == [dlg]
+
+
+class _FakeCamera:
+    def __init__(self):
+        self.stopped = 0
+
+    def stop(self):
+        self.stopped += 1
+
+    def deleteLater(self):
+        pass
+
+
+def test_webcam_dialog_never_stops_camera_inside_frame_callback(qapp):
+    # Qt's V4L2 backend keeps using the frame buffer after the callback
+    # returns; stopping the camera there crashed the app on the first QR.
+    from ui.vault.webcam_qr import WebcamQrDialog
+
+    dlg = WebcamQrDialog(lambda text: ("✓", True), use_camera=False)
+    camera = dlg._camera = _FakeCamera()
+    dlg.feed_text("otpauth://totp/A:b?secret=JBSWY3DPEHPK3PXP")
+    assert dlg.finished_scan and camera.stopped == 0
+    qapp.processEvents()
+    assert camera.stopped == 1 and dlg._camera is None

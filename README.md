@@ -4,7 +4,7 @@
 
 [![Ecosystem - DotSuite](https://img.shields.io/badge/Ecosystem-DotSuite-00b4d8?style=flat-square&labelColor=333333)](https://dotsuite.dev/en)
 
-![Version](https://img.shields.io/badge/version-v2.2.0-238636?style=flat-square&labelColor=0f0f0f)
+![Version](https://img.shields.io/badge/version-v2.2.1-238636?style=flat-square&labelColor=0f0f0f)
 ![Codename](https://img.shields.io/badge/codename-Sentinel-238636?style=flat-square&labelColor=0f0f0f)
 ![Python](https://img.shields.io/badge/python-3.11+-238636?style=flat-square&labelColor=0f0f0f)
 ![PyQt6](https://img.shields.io/badge/PyQt6-6.6+-238636?style=flat-square&labelColor=0f0f0f)
@@ -342,17 +342,17 @@ Optional: `ffmpeg` for video thumbnails, and Qt Multimedia codecs for Media Vaul
 
 ## 📥 Download
 
-Packages below are for **v2.2.0**.
+Packages below are for **v2.2.1**.
 
 **Binary compatibility:** packages are built by GitHub Actions on Ubuntu 22.04, and
 CI checks that no bundled library needs a newer glibc than 2.35. They run on
 Ubuntu 22.04, Debian 12 and newer, Kali and Arch. CI also starts the DEB and the
 AppImage on a clean Ubuntu 22.04. The AppImage doesn't need libfuse2.
 
-- 🐧 **[AppImage](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/DotGhostBoard-2.2.0-x86_64.AppImage)** — Portable Linux build
-- 📦 **[DEB](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/dotghostboard_2.2.0_amd64.deb)** — Debian / Ubuntu / Kali
-- 📦 **[Arch package](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/dotghostboard-2.2.0-1-x86_64.pkg.tar.zst)** — `.pkg.tar.zst`
-- 🗜️ **[Portable tarball](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/dotghostboard_2.2.0_amd64.tar.gz)** — Extract & run on compatible Linux systems
+- 🐧 **[AppImage](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/DotGhostBoard-2.2.1-x86_64.AppImage)** — Portable Linux build
+- 📦 **[DEB](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/dotghostboard_2.2.1_amd64.deb)** — Debian / Ubuntu / Kali
+- 📦 **[Arch package](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/dotghostboard-2.2.1-1-x86_64.pkg.tar.zst)** — `.pkg.tar.zst`
+- 🗜️ **[Portable tarball](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/dotghostboard_2.2.1_amd64.tar.gz)** — Extract & run on compatible Linux systems
 
 ---
 
@@ -400,11 +400,11 @@ dotghostboard
 
 ### Option D — AppImage (Portable)
 
-Download the [v2.2.0 AppImage](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/DotGhostBoard-2.2.0-x86_64.AppImage), then:
+Download the [v2.2.1 AppImage](https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/DotGhostBoard-2.2.1-x86_64.AppImage), then:
 
 ```bash
-chmod +x DotGhostBoard-2.2.0-x86_64.AppImage
-./DotGhostBoard-2.2.0-x86_64.AppImage
+chmod +x DotGhostBoard-2.2.1-x86_64.AppImage
+./DotGhostBoard-2.2.1-x86_64.AppImage
 ```
 
 No installation required. Runs on compatible 64-bit Linux distributions.
@@ -434,11 +434,11 @@ chmod +x scripts/build_appimage.sh
 **Quick install from Releases:**
 
 ```bash
-# Download v2.2.0 from GitHub Releases
-wget https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.0/dotghostboard_2.2.0_amd64.deb
+# Download v2.2.1 from GitHub Releases
+wget https://github.com/kareem2099/DotGhostBoard/releases/download/v2.2.1/dotghostboard_2.2.1_amd64.deb
 
 # Install via apt
-sudo apt install ./dotghostboard_2.2.0_amd64.deb
+sudo apt install ./dotghostboard_2.2.1_amd64.deb
 
 # Run
 dotghostboard
@@ -548,9 +548,11 @@ copy it: it never enters clipboard history or reaches paired devices, and it
 is cleared once it stops being valid. Spotlight (`Ctrl+Alt+Space`) and the
 tray menu's **2FA codes** copy codes too.
 
-* **Add accounts** with **+ Add 2FA**: scan the QR code on screen, paste or
-  open a QR image or an `otpauth://` link, or type the key.
-* **Move from another app**: Google Authenticator transfer QR codes, Aegis
+* **Add accounts** with **+ Add 2FA**: scan the QR code on screen, hold a QR
+  code up to the webcam, paste or open a QR image or an `otpauth://` link, or
+  type the key.
+* **Move from another app**: Google Authenticator transfer QR codes (show them
+  to the webcam with **Scan with webcam**), Aegis
   (plain or encrypted), 2FAS (plain or encrypted), Bitwarden JSON, Steam
   Desktop Authenticator `.maFile`, and text files of `otpauth://` links.
 * **Steam Guard**: 5-character Steam codes, from any of those imports or
@@ -619,7 +621,8 @@ Latest verification (headless Qt):
 | v2.0.0 | Cerberus | ✅ Released | The Vault UI, Zero-Log Secret Detector, FreeDesktop Notifications, 2.0.0 Icon Architecture (470 tests) |
 | v2.0.1 | Cerberus | ✅ Released | Tiling Window Manager EWMH Migration (Qtile/Openbox), Workspace Toggle Fix, Vault & Notification Hardening (489 tests) |
 | v2.1.0 | Leviathan | ✅ Released | Smart Auto-Tagging, Contextual Card Actions, Vault Generator, Password History, Vault Export/Import, Secret Expiry, Vault Sweep, Auto-Purge (522 tests) |
-| v2.2.0 | Sentinel | Current version | Built-in authenticator: live 2FA codes in the Vault, QR scan, imports from Google Authenticator/Aegis/2FAS/Bitwarden/Steam, Steam Guard, favorites, encrypted Aegis export, 2FA coverage check, password check before secrets leave the app, Spotlight and tray codes (1124 tests) |
+| v2.2.1 | Sentinel | Current version | Scan 2FA QR codes with the webcam (including every Google Authenticator transfer code); fixed a crash when the webcam finished reading a phone transfer (1133 tests) |
+| v2.2.0 | Sentinel | ✅ Released | Built-in authenticator: live 2FA codes in the Vault, QR scan, imports from Google Authenticator/Aegis/2FAS/Bitwarden/Steam, Steam Guard, favorites, encrypted Aegis export, 2FA coverage check, password check before secrets leave the app, Spotlight and tray codes (1124 tests) |
 | v2.1.5 | Leviathan | ✅ Released | Media Vault, 2FA backup code import, token expiry reminders with phone QR, sealed capture inbox, crash-safe password changes, local-only API (941 tests) |
 | v2.1.4 | Leviathan | ✅ Released | Quiet Dashboard lock with continued protected clipboard capture, locked-state Pause/Resume, explicit tray status |
 | v2.1.3 | Leviathan | ✅ Released | Independent Vault password, encrypted recovery versions, unified unlock, searchable selection, responsive recovery operations |

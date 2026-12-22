@@ -144,7 +144,7 @@ class VaultPanel(QFrame):
         header.addWidget(self.close_btn)
         root_layout.addLayout(header)
 
-        self.media_btn = QPushButton("🖼️  Media Vault  ·  Photos & videos")
+        self.media_btn = QPushButton("🖼️  Media Vault  ·  Photos && videos")
         self.media_btn.setObjectName("VaultMediaBtn")
         self.media_btn.setFixedHeight(30)
         self.media_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -287,7 +287,7 @@ class VaultPanel(QFrame):
             noun = "item" if count == 1 else "items"
             self.media_btn.setText(f"🖼️  Media Vault  ·  {count} {noun}")
         else:
-            self.media_btn.setText("🖼️  Media Vault  ·  Photos & videos")
+            self.media_btn.setText("🖼️  Media Vault  ·  Photos && videos")
 
     def _sync_lock_ui(self) -> None:
         """Synchronize badge and lock button to current controller state."""
@@ -1087,8 +1087,8 @@ class VaultPanel(QFrame):
         add.setCursor(Qt.CursorShape.PointingHandCursor)
         add.clicked.connect(self._prompt_add_otp)
         hint = QLabel(
-            "Moving from Google Authenticator? Use its Transfer accounts "
-            "QR code. For Microsoft accounts, pick “use a different "
+            "Moving from Google Authenticator? Show its Transfer accounts "
+            "QR code to your webcam. For Microsoft accounts, pick “use a different "
             "authenticator app”."
         )
         hint.setObjectName("VaultEmptyGuideItem")
