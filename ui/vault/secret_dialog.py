@@ -395,7 +395,7 @@ class SecretDialog(QDialog):
         gen_layout.addWidget(self._tok_options)
 
         # Generate button
-        do_gen_btn = QPushButton("⚡ Generate & Fill")
+        do_gen_btn = QPushButton("⚡ Generate && Fill")
         do_gen_btn.setObjectName("DoGenBtn")
         do_gen_btn.setFixedHeight(32)
         do_gen_btn.setCursor(Qt.CursorShape.PointingHandCursor)

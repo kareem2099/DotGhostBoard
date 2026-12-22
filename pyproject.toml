@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dotghostboard"
-version = "2.2.0"
+version = "2.2.1"
 
 description = "Clipboard, Vault & 2FA for Linux — DotSuite"
 readme = "README.md"

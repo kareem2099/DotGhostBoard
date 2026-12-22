@@ -248,3 +248,27 @@ def test_receive_dialog_reads_qr_codes_from_an_image(qapp):
     dlg.feed_image(qr_pixmap(part).toImage())
     assert dlg.receiver.complete
     dlg.deleteLater()
+
+
+def test_receive_dialog_never_stops_camera_inside_frame_callback(qapp):
+    # Stopping the camera inside its frame callback crashed Qt's V4L2 backend.
+    from core.security import qr_bridge
+    from ui.vault.qr_bridge_dialogs import ReceiveFromPhoneDialog
+
+    class FakeCamera:
+        stopped = 0
+
+        def stop(self):
+            FakeCamera.stopped += 1
+
+        def deleteLater(self):
+            pass
+
+    out = qr_bridge.build_transfer([qr_bridge.BridgeItem("A", "2fa", "x")])
+    dlg = ReceiveFromPhoneDialog(object(), use_camera=False)
+    dlg._camera = FakeCamera()
+    for part in out.parts:
+        dlg.feed_text(part)
+    assert dlg.receiver.complete and FakeCamera.stopped == 0
+    qapp.processEvents()
+    assert FakeCamera.stopped == 1 and dlg._camera is None
